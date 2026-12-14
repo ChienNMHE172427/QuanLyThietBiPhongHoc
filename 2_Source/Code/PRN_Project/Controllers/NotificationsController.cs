@@ -52,7 +52,7 @@ namespace PRN_Project.Controllers
                         break;
                         
                     case "DisposalRequest":
-                        return RedirectToAction("Disposals", "Equipments");
+                        return RedirectToAction("Index", "Equipments");
                         
                     case "TransferRequest":
                         return RedirectToAction("TransferRequests", "Equipments");

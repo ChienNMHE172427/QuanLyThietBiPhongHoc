@@ -61,7 +61,7 @@ namespace PRN_Project.Controllers
                 await _context.SaveChangesAsync();
 
                 TempData["SuccessMessage"] = "Đã thêm danh mục thiết bị thành công.";
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction("Index", "Equipments");
             }
 
             return View(model);
@@ -113,7 +113,7 @@ namespace PRN_Project.Controllers
                 await _context.SaveChangesAsync();
 
                 TempData["SuccessMessage"] = "Cập nhật danh mục thiết bị thành công.";
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction("Index", "Equipments");
             }
 
             return View(model);
@@ -135,14 +135,14 @@ namespace PRN_Project.Controllers
             if (category.Equipment.Any())
             {
                 TempData["ErrorMessage"] = "Không thể xóa danh mục này vì đang có thiết bị thuộc về nó.";
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction("Index", "Equipments");
             }
 
             _context.EquipmentCategories.Remove(category);
             await _context.SaveChangesAsync();
 
             TempData["SuccessMessage"] = "Đã xóa danh mục thiết bị thành công.";
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction("Index", "Equipments");
         }
     }
 }
