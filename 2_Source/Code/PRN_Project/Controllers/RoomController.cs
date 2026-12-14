@@ -255,13 +255,117 @@ namespace PRN_Project.Controllers
                 .ThenBy(e => e.EquipmentName)
                 .ToListAsync();
 
+            var availableStorageEquipments = room.IsActive
+                ? await _context.Equipments
+                    .Include(e => e.Category)
+                    .Where(e => e.CurrentRoomId == null && e.IsActive && e.Status == "InUse")
+                    .OrderBy(e => e.Category.CategoryName)
+                    .ThenBy(e => e.AssetCode)
+                    .ToListAsync()
+                : new System.Collections.Generic.List<Equipment>();
+
             var model = new RoomEquipmentsViewModel
             {
                 Room = room,
-                Equipments = equipments
+                Equipments = equipments,
+                AvailableStorageEquipments = availableStorageEquipments
             };
 
             return View(model);
+        }
+
+        [HttpPost]
+        [Authorize(Roles = "Admin")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AssignEquipmentsFromStorage(int roomId, System.Collections.Generic.List<int> equipmentIds, string? reason)
+        {
+            var room = await _context.Rooms.FindAsync(roomId);
+            if (room == null)
+            {
+                return NotFound();
+            }
+
+            if (!room.IsActive)
+            {
+                TempData["ErrorMessage"] = "Không thể thêm thiết bị vào phòng đang tạm ngưng hoạt động.";
+                return RedirectToAction(nameof(Equipments), new { id = roomId });
+            }
+
+            if (equipmentIds == null || !equipmentIds.Any())
+            {
+                TempData["ErrorMessage"] = "Vui lòng chọn ít nhất một thiết bị từ kho.";
+                return RedirectToAction(nameof(Equipments), new { id = roomId });
+            }
+
+            var userId = GetCurrentUserId();
+            var now = DateTime.Now;
+            var cleanReason = string.IsNullOrWhiteSpace(reason)
+                ? $"Cấp phát thiết bị từ kho vào phòng {room.RoomCode}."
+                : reason.Trim();
+
+            if (cleanReason.Length > 450)
+            {
+                cleanReason = cleanReason.Substring(0, 450) + "...";
+            }
+
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                var eligibleEquipments = await _context.Equipments
+                    .Where(e => equipmentIds.Contains(e.EquipmentId)
+                                && e.CurrentRoomId == null
+                                && e.IsActive
+                                && e.Status == "InUse")
+                    .ToListAsync();
+
+                if (!eligibleEquipments.Any())
+                {
+                    TempData["ErrorMessage"] = "Các thiết bị được chọn không còn khả dụng trong kho.";
+                    return RedirectToAction(nameof(Equipments), new { id = roomId });
+                }
+
+                foreach (var equipment in eligibleEquipments)
+                {
+                    equipment.CurrentRoomId = roomId;
+                    equipment.UpdatedBy = userId;
+                    equipment.UpdatedAt = now;
+
+                    _context.TransferHistories.Add(new TransferHistory
+                    {
+                        EquipmentId = equipment.EquipmentId,
+                        FromRoomId = null,
+                        ToRoomId = roomId,
+                        TransferredBy = userId,
+                        TransferDate = now,
+                        Reason = cleanReason
+                    });
+                }
+
+                var selectedIds = eligibleEquipments.Select(e => e.EquipmentId).ToList();
+                var pendingTransfers = await _context.TransferRequests
+                    .Where(t => selectedIds.Contains(t.EquipmentId) && t.Status == "Pending")
+                    .ToListAsync();
+
+                foreach (var tr in pendingTransfers)
+                {
+                    tr.Status = "Rejected";
+                    tr.ApprovedBy = userId;
+                    tr.DecidedAt = now;
+                    tr.AdminNote = $"Thiết bị đã được Admin cấp phát trực tiếp vào phòng {room.RoomCode}.";
+                }
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                TempData["SuccessMessage"] = $"Đã thêm {eligibleEquipments.Count} thiết bị từ kho vào phòng {room.RoomCode}.";
+            }
+            catch (Exception)
+            {
+                await transaction.RollbackAsync();
+                TempData["ErrorMessage"] = "Có lỗi xảy ra khi thêm thiết bị vào phòng. Vui lòng thử lại.";
+            }
+
+            return RedirectToAction(nameof(Equipments), new { id = roomId });
         }
 
         [Authorize(Roles = "Admin")]
