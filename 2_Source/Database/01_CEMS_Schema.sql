@@ -47,7 +47,10 @@ CREATE TABLE Rooms (
                     CONSTRAINT CHK_Rooms_Capacity CHECK (Capacity > 0),
     RoomType    NVARCHAR(50)    NULL
                     CONSTRAINT CHK_Rooms_RoomType
-                    CHECK (RoomType IN (N'Lý thuyết', N'Thực hành', N'Hội trường', N'Khác')),
+                    CHECK (RoomType IN (
+                        N'Phòng học (P)', N'Phòng LAB', N'Phòng hội trường', N'Nhà vệ sinh (WC)',
+                        N'Lý thuyết', N'Thực hành', N'Hội trường', N'Khác'
+                    )),
     IsActive    BIT             NOT NULL DEFAULT 1,
     CreatedAt   DATETIME2(0)    NOT NULL DEFAULT GETDATE(),
 
@@ -318,7 +321,7 @@ CREATE TABLE Notifications (
                             CHECK (Type IN (
                                 'IncidentReported', 'IncidentResolved',
                                 'PasswordReset', 'WarrantyExpiry',
-                                'DisposalProposed', 'DisposalDecided', 'IncidentAssigned',
+                                'DisposalProposed', 'DisposalDecided', 'IncidentAssigned', 'IncidentAccepted',
                                 'TransferProposed', 'TransferApproved', 'TransferRejected'
                             )),
     IsRead              BIT             NOT NULL DEFAULT 0,
@@ -644,8 +647,32 @@ ALTER TABLE Notifications
 ADD CONSTRAINT CK_Notifications_Type CHECK (Type IN (
     'IncidentReported', 'IncidentResolved',
     'PasswordReset', 'WarrantyExpiry',
-    'DisposalProposed', 'DisposalDecided', 'IncidentAssigned',
+    'DisposalProposed', 'DisposalDecided', 'IncidentAssigned', 'IncidentAccepted',
     'TransferProposed', 'TransferApproved', 'TransferRejected'
 ));
 PRINT 'Added new constraint CK_Notifications_Type';
+GO
+
+-- Cập nhật ràng buộc RoomType cho Database cũ
+DECLARE @RoomConstraintName nvarchar(200);
+SELECT @RoomConstraintName = Name
+FROM sys.check_constraints
+WHERE parent_object_id = OBJECT_ID('Rooms')
+AND definition LIKE '%RoomType%';
+
+IF @RoomConstraintName IS NOT NULL
+BEGIN
+    DECLARE @RoomSQL nvarchar(1000);
+    SET @RoomSQL = 'ALTER TABLE Rooms DROP CONSTRAINT ' + @RoomConstraintName;
+    EXEC(@RoomSQL);
+    PRINT 'Dropped old Rooms constraint: ' + @RoomConstraintName;
+END
+GO
+
+ALTER TABLE Rooms
+ADD CONSTRAINT CHK_Rooms_RoomType CHECK (RoomType IN (
+    N'Phòng học (P)', N'Phòng LAB', N'Phòng hội trường', N'Nhà vệ sinh (WC)',
+    N'Lý thuyết', N'Thực hành', N'Hội trường', N'Khác'
+));
+PRINT 'Added new constraint CHK_Rooms_RoomType';
 GO
