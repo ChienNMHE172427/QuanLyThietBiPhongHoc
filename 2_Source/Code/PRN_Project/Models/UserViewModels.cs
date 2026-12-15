@@ -26,7 +26,7 @@ namespace PRN_Project.Models
 
         [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Vui lòng nhập Email")]
         [System.ComponentModel.DataAnnotations.EmailAddress(ErrorMessage = "Email không hợp lệ")]
-        [System.ComponentModel.DataAnnotations.RegularExpression(@"^[\w\.-]+@cems\.com$", ErrorMessage = "Email bắt buộc phải có đuôi là @cems.com")]
+        [System.ComponentModel.DataAnnotations.RegularExpression(@"^[\w\.-]+@gmail\.com$", ErrorMessage = "Email bắt buộc phải có đuôi là @gmail.com")]
         public string Email { get; set; } = null!;
 
         [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Vui lòng chọn Vai trò")]
@@ -48,7 +48,7 @@ namespace PRN_Project.Models
 
         [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Vui lòng nhập Email")]
         [System.ComponentModel.DataAnnotations.EmailAddress(ErrorMessage = "Email không hợp lệ")]
-        [System.ComponentModel.DataAnnotations.RegularExpression(@"^[\w\.-]+@cems\.com$", ErrorMessage = "Email bắt buộc phải có đuôi là @cems.com")]
+        [System.ComponentModel.DataAnnotations.RegularExpression(@"^[\w\.-]+@gmail\.com$", ErrorMessage = "Email bắt buộc phải có đuôi là @gmail.com")]
         public string Email { get; set; } = null!;
 
         [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Vui lòng chọn Vai trò")]

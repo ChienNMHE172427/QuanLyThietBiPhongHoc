@@ -6,7 +6,9 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using PRN_Project.Hubs;
 using PRN_Project.Models;
 
 namespace PRN_Project.Controllers
@@ -15,11 +17,16 @@ namespace PRN_Project.Controllers
     public class EquipmentsController : Controller
     {
         private readonly AppDbContext _context;
+        private readonly IHubContext<CemsHub>? _hubContext;
 
-        public EquipmentsController(AppDbContext context)
+        public EquipmentsController(AppDbContext context, IHubContext<CemsHub>? hubContext = null)
         {
             _context = context;
+            _hubContext = hubContext;
         }
+
+        private Task NotifyDataChangedAsync() =>
+            _hubContext != null ? _hubContext.Clients.All.SendAsync("DataChanged") : Task.CompletedTask;
 
         // GET: Equipments
         [HttpGet]
@@ -198,9 +205,6 @@ namespace PRN_Project.Controllers
                 CurrentRoomId = model.CurrentRoomId,
                 SerialNumber = model.SerialNumber?.Trim(),
                 Manufacturer = model.Manufacturer?.Trim(),
-                Supplier = model.Supplier?.Trim(),
-                PurchaseDate = model.PurchaseDate,
-                WarrantyExpiry = model.WarrantyExpiry,
                 Status = "InUse",
                 IsActive = true,
                 Notes = model.Notes?.Trim(),
@@ -256,6 +260,7 @@ namespace PRN_Project.Controllers
                 return View(model);
             }
 
+            await NotifyDataChangedAsync();
             TempData["SuccessMessage"] = $"Thêm mới thiết bị {equipment.AssetCode} thành công.";
             return RedirectToAction(nameof(Index));
         }
@@ -279,23 +284,12 @@ namespace PRN_Project.Controllers
             {
                 EquipmentId = equipment.EquipmentId,
                 AssetCode = equipment.AssetCode,
+                CategoryName = equipment.Category.CategoryName,
+                Status = equipment.Status,
                 EquipmentName = equipment.EquipmentName,
-                CategoryId = equipment.CategoryId,
                 SerialNumber = equipment.SerialNumber,
                 Manufacturer = equipment.Manufacturer,
-                Supplier = equipment.Supplier,
-                PurchaseDate = equipment.PurchaseDate,
-                WarrantyExpiry = equipment.WarrantyExpiry,
-                Status = equipment.Status,
-                Notes = equipment.Notes,
-                Categories = await GetCategorySelectList(),
-                Statuses = new List<SelectListItem>
-                {
-                    new() { Value = "InUse", Text = "Đang sử dụng" },
-                    new() { Value = "PendingRepair", Text = "Chờ sửa chữa" },
-                    new() { Value = "UnderMaintenance", Text = "Đang bảo trì ngoài" },
-                    new() { Value = "ProposedDisposal", Text = "Đề xuất thanh lý" }
-                }
+                Notes = equipment.Notes
             };
 
             return View(model);
@@ -313,24 +307,24 @@ namespace PRN_Project.Controllers
                 return RedirectToAction("Login", "Auth");
             }
 
-            if (!ModelState.IsValid)
-            {
-                model.Categories = await GetCategorySelectList();
-                model.Statuses = new List<SelectListItem>
-                {
-                    new() { Value = "InUse", Text = "Đang sử dụng" },
-                    new() { Value = "PendingRepair", Text = "Chờ sửa chữa" },
-                    new() { Value = "UnderMaintenance", Text = "Đang bảo trì ngoài" },
-                    new() { Value = "ProposedDisposal", Text = "Đề xuất thanh lý" }
-                };
-                return View(model);
-            }
+            var equipment = await _context.Equipments
+                .Include(e => e.Category)
+                .FirstOrDefaultAsync(e => e.EquipmentId == model.EquipmentId && e.IsActive);
 
-            var equipment = await _context.Equipments.FirstOrDefaultAsync(e => e.EquipmentId == model.EquipmentId && e.IsActive);
             if (equipment == null)
             {
                 TempData["ErrorMessage"] = "Không tìm thấy thiết bị hoặc thiết bị đã bị vô hiệu hóa.";
                 return RedirectToAction(nameof(Index));
+            }
+
+            // Luôn lấy Mã tài sản, Loại thiết bị và Trạng thái thật từ DB (không cho sửa tay từ form)
+            model.AssetCode = equipment.AssetCode;
+            model.CategoryName = equipment.Category.CategoryName;
+            model.Status = equipment.Status;
+
+            if (!ModelState.IsValid)
+            {
+                return View(model);
             }
 
             // Generate audit logs for changed fields
@@ -344,28 +338,10 @@ namespace PRN_Project.Controllers
                     EquipmentId = equipment.EquipmentId,
                     ChangedBy = userId.Value,
                     OldStatus = equipment.Status,
-                    NewStatus = model.Status,
+                    NewStatus = equipment.Status,
                     FieldChanged = "Tên thiết bị",
                     OldValue = equipment.EquipmentName,
                     NewValue = model.EquipmentName.Trim(),
-                    ChangeReason = "Chỉnh sửa thông tin thiết bị",
-                    ChangedAt = changeTime
-                });
-            }
-
-            if (equipment.CategoryId != model.CategoryId)
-            {
-                var oldCategory = await _context.EquipmentCategories.FindAsync(equipment.CategoryId);
-                var newCategory = await _context.EquipmentCategories.FindAsync(model.CategoryId);
-                logs.Add(new EquipmentStatusLog
-                {
-                    EquipmentId = equipment.EquipmentId,
-                    ChangedBy = userId.Value,
-                    OldStatus = equipment.Status,
-                    NewStatus = model.Status,
-                    FieldChanged = "Loại thiết bị",
-                    OldValue = oldCategory?.CategoryName ?? equipment.CategoryId.ToString(),
-                    NewValue = newCategory?.CategoryName ?? model.CategoryId.ToString(),
                     ChangeReason = "Chỉnh sửa thông tin thiết bị",
                     ChangedAt = changeTime
                 });
@@ -378,7 +354,7 @@ namespace PRN_Project.Controllers
                     EquipmentId = equipment.EquipmentId,
                     ChangedBy = userId.Value,
                     OldStatus = equipment.Status,
-                    NewStatus = model.Status,
+                    NewStatus = equipment.Status,
                     FieldChanged = "Số Serial",
                     OldValue = string.IsNullOrEmpty(equipment.SerialNumber) ? "Trống" : equipment.SerialNumber,
                     NewValue = string.IsNullOrEmpty(model.SerialNumber) ? "Trống" : model.SerialNumber.Trim(),
@@ -394,42 +370,10 @@ namespace PRN_Project.Controllers
                     EquipmentId = equipment.EquipmentId,
                     ChangedBy = userId.Value,
                     OldStatus = equipment.Status,
-                    NewStatus = model.Status,
+                    NewStatus = equipment.Status,
                     FieldChanged = "Hãng sản xuất",
                     OldValue = string.IsNullOrEmpty(equipment.Manufacturer) ? "Trống" : equipment.Manufacturer,
                     NewValue = string.IsNullOrEmpty(model.Manufacturer) ? "Trống" : model.Manufacturer.Trim(),
-                    ChangeReason = "Chỉnh sửa thông tin thiết bị",
-                    ChangedAt = changeTime
-                });
-            }
-
-            if ((equipment.Supplier ?? "") != (model.Supplier?.Trim() ?? ""))
-            {
-                logs.Add(new EquipmentStatusLog
-                {
-                    EquipmentId = equipment.EquipmentId,
-                    ChangedBy = userId.Value,
-                    OldStatus = equipment.Status,
-                    NewStatus = model.Status,
-                    FieldChanged = "Nhà cung cấp",
-                    OldValue = string.IsNullOrEmpty(equipment.Supplier) ? "Trống" : equipment.Supplier,
-                    NewValue = string.IsNullOrEmpty(model.Supplier) ? "Trống" : model.Supplier.Trim(),
-                    ChangeReason = "Chỉnh sửa thông tin thiết bị",
-                    ChangedAt = changeTime
-                });
-            }
-
-            if (equipment.PurchaseDate != model.PurchaseDate)
-            {
-                logs.Add(new EquipmentStatusLog
-                {
-                    EquipmentId = equipment.EquipmentId,
-                    ChangedBy = userId.Value,
-                    OldStatus = equipment.Status,
-                    NewStatus = model.Status,
-                    FieldChanged = "Ngày mua",
-                    OldValue = equipment.PurchaseDate?.ToString("dd/MM/yyyy") ?? "Trống",
-                    NewValue = model.PurchaseDate?.ToString("dd/MM/yyyy") ?? "Trống",
                     ChangeReason = "Chỉnh sửa thông tin thiết bị",
                     ChangedAt = changeTime
                 });
@@ -442,7 +386,7 @@ namespace PRN_Project.Controllers
                     EquipmentId = equipment.EquipmentId,
                     ChangedBy = userId.Value,
                     OldStatus = equipment.Status,
-                    NewStatus = model.Status,
+                    NewStatus = equipment.Status,
                     FieldChanged = "Ghi chú",
                     OldValue = string.IsNullOrEmpty(equipment.Notes) ? "Trống" : equipment.Notes,
                     NewValue = string.IsNullOrEmpty(model.Notes) ? "Trống" : model.Notes.Trim(),
@@ -452,13 +396,8 @@ namespace PRN_Project.Controllers
             }
 
             equipment.EquipmentName = model.EquipmentName.Trim();
-            equipment.CategoryId = model.CategoryId;
             equipment.SerialNumber = model.SerialNumber?.Trim();
             equipment.Manufacturer = model.Manufacturer?.Trim();
-            equipment.Supplier = model.Supplier?.Trim();
-            equipment.PurchaseDate = model.PurchaseDate;
-            equipment.WarrantyExpiry = model.WarrantyExpiry;
-            equipment.Status = model.Status;
             equipment.Notes = model.Notes?.Trim();
             equipment.UpdatedBy = userId.Value;
             equipment.UpdatedAt = changeTime;
@@ -476,17 +415,10 @@ namespace PRN_Project.Controllers
             catch (Exception)
             {
                 ModelState.AddModelError(string.Empty, "Có lỗi xảy ra khi cập nhật thiết bị. Vui lòng thử lại.");
-                model.Categories = await GetCategorySelectList();
-                model.Statuses = new List<SelectListItem>
-                {
-                    new() { Value = "InUse", Text = "Đang sử dụng" },
-                    new() { Value = "PendingRepair", Text = "Chờ sửa chữa" },
-                    new() { Value = "UnderMaintenance", Text = "Đang bảo trì ngoài" },
-                    new() { Value = "ProposedDisposal", Text = "Đề xuất thanh lý" }
-                };
                 return View(model);
             }
 
+            await NotifyDataChangedAsync();
             TempData["SuccessMessage"] = $"Cập nhật thiết bị {equipment.AssetCode} thành công.";
             return RedirectToAction(nameof(Index));
         }
@@ -653,6 +585,7 @@ namespace PRN_Project.Controllers
                 return View(model);
             }
 
+            await NotifyDataChangedAsync();
             if (User.IsInRole("Admin"))
             {
                 TempData["SuccessMessage"] = $"Đã thanh lý thiết bị {equipment.AssetCode} thành công.";
@@ -779,6 +712,7 @@ namespace PRN_Project.Controllers
 
                     await _context.SaveChangesAsync();
                     await transaction.CommitAsync();
+                    await NotifyDataChangedAsync();
 
                     TempData["SuccessMessage"] = "Đã duyệt yêu cầu thanh lý thành công.";
                 }
@@ -829,6 +763,7 @@ namespace PRN_Project.Controllers
 
                     await _context.SaveChangesAsync();
                     await transaction.CommitAsync();
+                    await NotifyDataChangedAsync();
 
                     TempData["ErrorMessage"] = "Đã từ chối yêu cầu thanh lý.";
                 }
@@ -1065,6 +1000,7 @@ namespace PRN_Project.Controllers
                 return View(model);
             }
 
+            await NotifyDataChangedAsync();
             TempData["SuccessMessage"] = $"Đã gửi đề xuất luân chuyển thiết bị {equipment.AssetCode} thành công. Vui lòng chờ phê duyệt.";
             return RedirectToAction(nameof(Transfers));
         }
@@ -1182,6 +1118,7 @@ namespace PRN_Project.Controllers
 
                     await _context.SaveChangesAsync();
                     await transaction.CommitAsync();
+                    await NotifyDataChangedAsync();
 
                     TempData["SuccessMessage"] = "Đã duyệt yêu cầu luân chuyển thành công.";
                 }
@@ -1211,6 +1148,7 @@ namespace PRN_Project.Controllers
                 });
 
                 await _context.SaveChangesAsync();
+                await NotifyDataChangedAsync();
                 TempData["ErrorMessage"] = "Đã từ chối yêu cầu luân chuyển.";
             }
 

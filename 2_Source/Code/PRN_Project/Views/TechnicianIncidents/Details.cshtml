@@ -2,6 +2,9 @@
 
 @{
     ViewData["Title"] = $"Chi tiết Sự cố #{Model.IncidentId}";
+    var isAdmin = User.IsInRole("Admin");
+    var currentUserIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    var isAssignedTech = User.IsInRole("Technician") && !isAdmin && Model.AssignedTo?.ToString() == currentUserIdStr;
 }
 
 <div class="container py-4">
@@ -63,6 +66,13 @@
                             <span class="text-muted d-block fs-8 fw-semibold">Kỹ thuật viên phụ trách</span>
                             <span class="text-dark">@(Model.AssignedToNavigation?.FullName ?? "Chưa gán")</span>
                         </div>
+                        @if (Model.Status == "Pending" && Model.DueDate.HasValue)
+                        {
+                            <div class="col-12">
+                                <span class="text-muted d-block fs-8 fw-semibold">Hạn tiếp nhận</span>
+                                <span class="text-danger fw-semibold"><i class='bx bx-alarm me-1'></i>@Model.DueDate.Value.ToString("dd/MM/yyyy HH:mm")</span>
+                            </div>
+                        }
                         <div class="col-12 border-top pt-2">
                             <span class="text-muted d-block fs-8 fw-semibold">Mô tả sự cố của giảng viên</span>
                             <p class="text-dark mb-0 bg-light p-3 rounded border fs-7 italic">@Model.Description</p>
@@ -118,43 +128,136 @@
             <!-- Contextual action forms based on incident state -->
             @if (Model.Status == "Pending")
             {
-                if (User.IsInRole("Admin"))
+                if (isAdmin)
                 {
-                    var availableTechs = ViewBag.AvailableTechnicians as List<SelectListItem>;
-                    <div class="card border-0 shadow-sm rounded-3 bg-white h-100">
-                        <div class="card-header bg-primary text-white py-3">
-                            <h5 class="card-title mb-0 fw-bold"><i class='bx bx-user-plus me-2 align-middle fs-5'></i>Phân công Kỹ thuật viên</h5>
-                        </div>
-                        <div class="card-body p-4">
-                            <p class="text-muted fs-7 mb-4">Vui lòng chọn một Kỹ thuật viên đang sẵn sàng (không có sự cố nào đang xử lý) để phân công sự cố này.</p>
-                            
-                            <form asp-action="Assign" asp-route-id="@Model.IncidentId" method="post">
-                                @Html.AntiForgeryToken()
-                                <div class="mb-3">
-                                    <label for="technicianId" class="form-label fw-semibold text-dark">Kỹ thuật viên sẵn sàng</label>
-                                    <select name="technicianId" id="technicianId" class="form-select bg-light" required>
-                                        <option value="">-- Chọn kỹ thuật viên --</option>
-                                        @if (availableTechs != null)
-                                        {
-                                            foreach (var tech in availableTechs)
+                    if (Model.AssignedTo == null)
+                    {
+                        var availableTechs = ViewBag.AvailableTechnicians as List<SelectListItem>;
+                        <div class="card border-0 shadow-sm rounded-3 bg-white h-100">
+                            <div class="card-header bg-primary text-white py-3">
+                                <h5 class="card-title mb-0 fw-bold"><i class='bx bx-user-plus me-2 align-middle fs-5'></i>Phân công Kỹ thuật viên</h5>
+                            </div>
+                            <div class="card-body p-4">
+                                @if (Model.IsOverdue)
+                                {
+                                    <div class="alert alert-danger py-2 small mb-3">
+                                        <i class='bx bx-error-circle me-1'></i>Sự cố này trước đó bị thu hồi tự động do kỹ thuật viên không tiếp nhận đúng hạn. Vui lòng phân công lại.
+                                    </div>
+                                }
+                                <p class="text-muted fs-7 mb-4">Chọn một Kỹ thuật viên đang rảnh và thời hạn tiếp nhận để phân công sự cố này.</p>
+
+                                <form asp-action="Assign" asp-route-id="@Model.IncidentId" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <div class="mb-3">
+                                        <label for="technicianId" class="form-label fw-semibold text-dark">Kỹ thuật viên sẵn sàng</label>
+                                        <select name="technicianId" id="technicianId" class="form-select bg-light" required>
+                                            <option value="">-- Chọn kỹ thuật viên --</option>
+                                            @if (availableTechs != null)
                                             {
-                                                <option value="@tech.Value">@tech.Text</option>
+                                                foreach (var tech in availableTechs)
+                                                {
+                                                    <option value="@tech.Value">@tech.Text</option>
+                                                }
                                             }
+                                        </select>
+                                        @if (availableTechs == null || !availableTechs.Any())
+                                        {
+                                            <small class="text-danger d-block mt-2"><i class='bx bx-error-circle me-1'></i>Hiện tại không có Kỹ thuật viên nào rảnh. Bạn có thể đợi hoặc phân công sau.</small>
                                         }
-                                    </select>
-                                    @if (availableTechs == null || !availableTechs.Any())
-                                    {
-                                        <small class="text-danger d-block mt-2"><i class='bx bx-error-circle me-1'></i>Hiện tại không có Kỹ thuật viên nào rảnh. Bạn có thể phải đợi hoặc phân công sau.</small>
-                                    }
-                                </div>
-                                <button type="submit" class="btn btn-primary px-4 shadow-sm w-100" @(availableTechs == null || !availableTechs.Any() ? "disabled" : "")>
-                                    <i class='bx bx-send me-1 align-middle fs-5'></i> Phân công
-                                </button>
-                            </form>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="timeoutMinutes" class="form-label fw-semibold text-dark">Thời hạn tiếp nhận</label>
+                                        <select name="timeoutMinutes" id="timeoutMinutes" class="form-select bg-light">
+                                            <option value="1">1 phút (Test / Demo)</option>
+                                            <option value="15">15 phút</option>
+                                            <option value="30" selected>30 phút (Mặc định)</option>
+                                            <option value="60">60 phút</option>
+                                        </select>
+                                        <small class="text-muted">Nếu quá hạn KTV chưa bấm tiếp nhận, hệ thống sẽ tự động thu hồi về trạng thái Chờ phân công.</small>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary px-4 shadow-sm w-100" @(availableTechs == null || !availableTechs.Any() ? "disabled" : "")>
+                                        <i class='bx bx-send me-1 align-middle fs-5'></i> Phân công
+                                    </button>
+                                </form>
+                            </div>
                         </div>
-                    </div>
+                    }
+                    else
+                    {
+                        var remainingMinutes = Model.DueDate.HasValue
+                            ? Math.Max(0, (int)Math.Ceiling((Model.DueDate.Value - DateTime.Now).TotalMinutes))
+                            : (int?)null;
+
+                        <div class="card border-0 shadow-sm rounded-3 bg-white h-100">
+                            <div class="card-header bg-warning text-dark py-3">
+                                <h5 class="card-title mb-0 fw-bold"><i class='bx bx-hourglass me-2 align-middle fs-5'></i>Đang chờ Kỹ thuật viên tiếp nhận</h5>
+                            </div>
+                            <div class="card-body p-4 d-flex flex-column justify-content-between">
+                                <div>
+                                    <p class="text-muted fs-7 mb-3">
+                                        Sự cố này đã được phân công và đang chờ kỹ thuật viên xác nhận tiếp nhận.
+                                    </p>
+                                    <div class="bg-light rounded-3 p-3 border mb-3">
+                                        <div class="mb-2">
+                                            <span class="text-muted small d-block">Kỹ thuật viên được giao</span>
+                                            <span class="fw-bold text-dark">@(Model.AssignedToNavigation?.FullName ?? "—")</span>
+                                        </div>
+                                        @if (Model.DueDate.HasValue)
+                                        {
+                                            <div>
+                                                <span class="text-muted small d-block">Hạn tiếp nhận</span>
+                                                <span class="fw-bold text-danger">
+                                                    <i class='bx bx-alarm me-1'></i>@Model.DueDate.Value.ToString("HH:mm dd/MM/yyyy")
+                                                    (còn ~@remainingMinutes phút)
+                                                </span>
+                                            </div>
+                                        }
+                                    </div>
+                                    <small class="text-muted d-block mb-4">
+                                        <i class='bx bx-info-circle me-1'></i>Nếu quá hạn mà kỹ thuật viên không tiếp nhận, hệ thống sẽ tự động thu hồi để bạn phân công lại.
+                                    </small>
+                                </div>
+
+                                <button type="button" class="btn btn-outline-danger w-100"
+                                        data-bs-toggle="modal" data-bs-target="#revokeConfirmModal">
+                                    <i class='bx bx-undo me-1 align-middle'></i> Thu hồi phân công ngay
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Modal xác nhận thu hồi phân công -->
+                        <div class="modal fade" id="revokeConfirmModal" tabindex="-1" aria-labelledby="revokeConfirmModalLabel" aria-hidden="true">
+                            <div class="modal-dialog modal-dialog-centered">
+                                <div class="modal-content border-0 shadow">
+                                    <div class="modal-header border-bottom-0 pb-0">
+                                        <h5 class="modal-title fw-bold text-danger" id="revokeConfirmModalLabel">
+                                            <i class='bx bx-error-circle me-1 align-middle'></i>Xác nhận thu hồi phân công
+                                        </h5>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                                    </div>
+                                    <div class="modal-body py-3">
+                                        <p class="mb-2 text-dark">
+                                            Bạn có chắc chắn muốn thu hồi sự cố <strong>INC-#@Model.IncidentId</strong> khỏi kỹ thuật viên <strong>@(Model.AssignedToNavigation?.FullName ?? "hiện tại")</strong>?
+                                        </p>
+                                        <small class="text-muted d-block">
+                                            Sự cố sẽ được đưa về trạng thái <strong>Chờ phân công</strong> để bạn giao cho kỹ thuật viên khác, đồng thời gửi thông báo cho kỹ thuật viên cũ.
+                                        </small>
+                                    </div>
+                                    <div class="modal-footer border-top-0 pt-0">
+                                        <button type="button" class="btn btn-light border px-3" data-bs-dismiss="modal">Hủy bỏ</button>
+                                        <form asp-action="Revoke" asp-route-id="@Model.IncidentId" method="post" class="m-0">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-danger px-4">
+                                                <i class='bx bx-undo me-1'></i>Xác nhận thu hồi
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
                 }
-                else
+                else if (isAssignedTech)
                 {
                     <div class="card border-0 shadow-sm rounded-3 bg-white h-100">
                         <div class="card-header bg-primary text-white py-3">
@@ -163,8 +266,14 @@
                         <div class="card-body p-4 d-flex flex-column justify-content-center text-center">
                             <i class='bx bx-time-five fs-1 text-warning mb-3'></i>
                             <h6 class="fw-bold">Báo cáo sự cố đang ở trạng thái Chờ tiếp nhận</h6>
-                            <p class="text-muted fs-7 max-width-400 mx-auto mb-4">Để xử lý sự cố này, trước tiên bạn cần Tiếp nhận yêu cầu. Trạng thái của sự cố sẽ chuyển sang **Đang sửa chữa (InProgress)** và bạn sẽ được ghi nhận là kỹ thuật viên phụ trách.</p>
-                            
+                            @if (Model.DueDate.HasValue)
+                            {
+                                <p class="text-danger fw-semibold small mb-2">
+                                    <i class='bx bx-alarm me-1'></i>Vui lòng tiếp nhận trước @Model.DueDate.Value.ToString("HH:mm dd/MM/yyyy")
+                                </p>
+                            }
+                            <p class="text-muted fs-7 max-width-400 mx-auto mb-4">Bấm nút bên dưới để xác nhận tiếp nhận và chuyển trạng thái sự cố sang <strong>Đang sửa chữa</strong>.</p>
+
                             <form asp-action="Accept" asp-route-id="@Model.IncidentId" method="post">
                                 @Html.AntiForgeryToken()
                                 <button type="submit" class="btn btn-primary px-5 py-2.5 shadow-sm">
@@ -177,28 +286,47 @@
             }
             else if (Model.Status == "InProgress")
             {
-                <!-- Hoàn thành sửa chữa tại chỗ -->
-                <div class="card border-0 shadow-sm rounded-3 bg-white mb-4">
-                    <div class="card-header bg-success text-white py-3">
-                        <h5 class="card-title mb-0 fw-bold"><i class='bx bx-badge-check me-2 align-middle fs-5'></i>Hoàn thành sửa chữa tại chỗ</h5>
-                    </div>
-                    <div class="card-body p-4">
-                        <p class="text-muted fs-7">Sử dụng biểu mẫu này nếu thiết bị đã được kỹ thuật viên sửa chữa thành công tại chỗ. Trạng thái thiết bị sẽ tự động phục hồi về **Đang sử dụng (InUse)**.</p>
-                        
-                        <form asp-action="Resolve" asp-route-id="@Model.IncidentId" method="post">
-                            @Html.AntiForgeryToken()
-                            <div class="mb-3">
-                                <label for="ResolutionNote" class="form-label fw-semibold text-dark">Mô tả chi tiết kết quả xử lý <span class="text-danger">*</span></label>
-                                <textarea id="ResolutionNote" name="resolutionNote" class="form-control" rows="4" placeholder="Nhập những nội dung đã sửa đổi, ví dụ: Cài đặt lại driver card màn hình, đấu nối lại đầu cắm cáp HDMI, thay thế pin micro mới..." required></textarea>
-                                <small class="text-muted d-block mt-1">Nội dung này sẽ được gửi tới giảng viên báo lỗi và lưu vào lịch sử.</small>
-                            </div>
+                if (isAssignedTech)
+                {
+                    <!-- Hoàn thành sửa chữa tại chỗ (chỉ hiển thị cho đúng KTV được phân công) -->
+                    <div class="card border-0 shadow-sm rounded-3 bg-white mb-4">
+                        <div class="card-header bg-success text-white py-3">
+                            <h5 class="card-title mb-0 fw-bold"><i class='bx bx-badge-check me-2 align-middle fs-5'></i>Hoàn thành sửa chữa tại chỗ</h5>
+                        </div>
+                        <div class="card-body p-4">
+                            <p class="text-muted fs-7">Sử dụng biểu mẫu này sau khi thiết bị đã được sửa chữa xong. Trạng thái thiết bị sẽ tự động phục hồi về <strong>Đang sử dụng (InUse)</strong>.</p>
 
-                            <button type="submit" class="btn btn-success px-4 shadow-sm">
-                                <i class='bx bx-check me-1 align-middle fs-5'></i> Hoàn thành sửa chữa
-                            </button>
-                        </form>
+                            <form asp-action="Resolve" asp-route-id="@Model.IncidentId" method="post">
+                                @Html.AntiForgeryToken()
+                                <div class="mb-3">
+                                    <label for="ResolutionNote" class="form-label fw-semibold text-dark">Mô tả chi tiết kết quả xử lý <span class="text-danger">*</span></label>
+                                    <textarea id="ResolutionNote" name="resolutionNote" class="form-control" rows="4" placeholder="Nhập những nội dung đã sửa đổi, ví dụ: Cài đặt lại driver card màn hình, đấu nối lại đầu cắm cáp HDMI, thay thế pin micro mới..." required></textarea>
+                                    <small class="text-muted d-block mt-1">Nội dung này sẽ được gửi tới giảng viên báo lỗi và lưu vào lịch sử.</small>
+                                </div>
+
+                                <button type="submit" class="btn btn-success px-4 shadow-sm">
+                                    <i class='bx bx-check me-1 align-middle fs-5'></i> Hoàn thành sửa chữa
+                                </button>
+                            </form>
+                        </div>
                     </div>
-                </div>
+                }
+                else
+                {
+                    <!-- Chế độ chỉ xem dành cho Admin khi KTV đang xử lý -->
+                    <div class="card border-0 shadow-sm rounded-3 bg-white h-100">
+                        <div class="card-header bg-info text-white py-3">
+                            <h5 class="card-title mb-0 fw-bold"><i class='bx bx-wrench me-2 align-middle fs-5'></i>Đang trong quá trình sửa chữa</h5>
+                        </div>
+                        <div class="card-body p-4 d-flex flex-column justify-content-center text-center">
+                            <i class='bx bx-cog bx-spin fs-1 text-info mb-3'></i>
+                            <h6 class="fw-bold mb-2">Kỹ thuật viên @(Model.AssignedToNavigation?.FullName ?? "được phân công") đang xử lý</h6>
+                            <p class="text-muted fs-7 mb-0">
+                                Sự cố đã được tiếp nhận và đang sửa chữa. Chỉ kỹ thuật viên trực tiếp phụ trách mới có quyền xác nhận hoàn thành (Resolve).
+                            </p>
+                        </div>
+                    </div>
+                }
             }
             else if (Model.Status == "Resolved")
             {

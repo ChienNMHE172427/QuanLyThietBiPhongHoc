@@ -89,33 +89,8 @@
                             <span class="text-muted d-block fs-8 fw-semibold">Số Serial (S/N)</span>
                             <span class="text-dark">@(Model.SerialNumber ?? "Không có")</span>
                         </div>
-                        <div class="col-6">
-                            <span class="text-muted d-block fs-8 fw-semibold">Nhà cung cấp</span>
-                            <span class="text-dark">@(Model.Supplier ?? "Chưa rõ")</span>
-                        </div>
-                        <div class="col-6">
-                            <span class="text-muted d-block fs-8 fw-semibold">Ngày mua</span>
-                            <span class="text-dark">@(Model.PurchaseDate?.ToString("dd/MM/yyyy") ?? "Chưa rõ")</span>
-                        </div>
-                        <div class="col-12">
-                            <span class="text-muted d-block fs-8 fw-semibold">Hạn bảo hành</span>
-                            <span class="text-dark">
-                                @(Model.WarrantyExpiry?.ToString("dd/MM/yyyy") ?? "Không có bảo hành")
-                                @if (Model.WarrantyExpiry.HasValue)
-                                {
-                                    if (Model.WarrantyExpiry.Value < DateOnly.FromDateTime(DateTime.Today))
-                                    {
-                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1 px-2 py-0.5 fs-9">Hết hạn</span>
-                                    }
-                                    else if (Model.WarrantyExpiry.Value <= DateOnly.FromDateTime(DateTime.Today.AddDays(30)))
-                                    {
-                                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle ms-1 px-2 py-0.5 fs-9">Sắp hết hạn</span>
-                                    }
-                                }
-                            </span>
-                        </div>
-                        <div class="col-12 pt-2">
-                            <span class="text-muted d-block fs-8 fw-semibold">Ghi chú bổ sung</span>
+                        <div class="col-12 pt-2 border-top">
+                            <span class="text-muted d-block fs-8 fw-semibold">Ghi chú</span>
                             <p class="text-dark mb-0 fs-7 italic">@(string.IsNullOrWhiteSpace(Model.Notes) ? "Không có ghi chú nào." : Model.Notes)</p>
                         </div>
                     </div>
