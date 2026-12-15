@@ -19,39 +19,58 @@
         <div class="col">
             <div class="d-flex align-items-center gap-3">
                 <h2 class="mb-0 text-primary fw-bold">@Model.AssetCode</h2>
-                @switch (Model.Status)
+                @if (!Model.IsActive)
                 {
-                    case "InUse":
-                        <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 fs-7"><i class='bx bx-check-circle me-1'></i>Đang sử dụng</span>
-                        break;
-                    case "PendingRepair":
-                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-3 py-2 fs-7"><i class='bx bx-error-circle me-1'></i>Chờ sửa chữa</span>
-                        break;
-                    case "UnderMaintenance":
-                        <span class="badge bg-info-subtle text-info border border-info-subtle px-3 py-2 fs-7"><i class='bx bx-wrench me-1'></i>Đang bảo trì ngoài</span>
-                        break;
-                    case "ProposedDisposal":
-                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 fs-7"><i class='bx bx-trash me-1'></i>Đề xuất thanh lý</span>
-                        break;
-                    case "Disposed":
-                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-3 py-2 fs-7"><i class='bx bx-block me-1'></i>Đã thanh lý</span>
-                        break;
-                    default:
-                        <span class="badge bg-light text-dark border px-3 py-2 fs-7">@Model.Status</span>
-                        break;
+                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-3 py-2 fs-7"><i class='bx bx-power-off me-1'></i>Ngừng hoạt động</span>
+                }
+                else
+                {
+                    @switch (Model.Status)
+                    {
+                        case "InUse":
+                            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 fs-7"><i class='bx bx-check-circle me-1'></i>Đang sử dụng</span>
+                            break;
+                        case "PendingRepair":
+                            <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-3 py-2 fs-7"><i class='bx bx-error-circle me-1'></i>Chờ sửa chữa</span>
+                            break;
+                        case "UnderMaintenance":
+                            <span class="badge bg-info-subtle text-info border border-info-subtle px-3 py-2 fs-7"><i class='bx bx-wrench me-1'></i>Đang bảo trì ngoài</span>
+                            break;
+                        default:
+                            <span class="badge bg-light text-dark border px-3 py-2 fs-7">@Model.Status</span>
+                            break;
+                    }
                 }
             </div>
             <p class="text-muted mb-0 mt-1">Hồ sơ chi tiết và lịch sử cập nhật của thiết bị.</p>
         </div>
         <div class="col-auto d-flex gap-2">
-            @if (Model.Status != "ProposedDisposal" && Model.Status != "Disposed")
+            @if (Model.IsActive)
             {
-                <a asp-action="ProposeDisposal" asp-route-id="@Model.EquipmentId" class="btn btn-outline-danger d-inline-flex align-items-center shadow-sm">
-                    <i class='bx bx-trash me-1.5 fs-5'></i> @(User.IsInRole("Admin") ? "Thanh lý thiết bị" : "Đề xuất thanh lý")
+                <a asp-action="ProposeTransfer" asp-route-id="@Model.EquipmentId" class="btn btn-outline-secondary d-inline-flex align-items-center shadow-sm">
+                    <i class='bx bx-transfer me-1.5 fs-5'></i> @(User.IsInRole("Admin") ? "Điều chuyển thiết bị" : "Đề xuất luân chuyển")
                 </a>
-                <a asp-action="Edit" asp-route-id="@Model.EquipmentId" class="btn btn-outline-primary d-inline-flex align-items-center shadow-sm">
-                    <i class='bx bx-edit-alt me-1.5 fs-5'></i> Chỉnh sửa thông tin
-                </a>
+                @if (User.IsInRole("Admin"))
+                {
+                    <a asp-action="Edit" asp-route-id="@Model.EquipmentId" class="btn btn-outline-primary d-inline-flex align-items-center shadow-sm">
+                        <i class='bx bx-edit-alt me-1.5 fs-5'></i> Chỉnh sửa thông tin
+                    </a>
+                    <button type="button" class="btn btn-outline-danger d-inline-flex align-items-center shadow-sm"
+                            data-bs-toggle="modal" data-bs-target="#deactivateDetailModal">
+                        <i class='bx bx-power-off me-1.5 fs-5'></i> Ngừng hoạt động
+                    </button>
+                }
+            }
+            else if (User.IsInRole("Admin"))
+            {
+                <form asp-action="Reactivate" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="equipmentId" value="@Model.EquipmentId" />
+                    <button type="submit" class="btn btn-outline-success d-inline-flex align-items-center shadow-sm"
+                            onclick="return confirm('Kích hoạt lại thiết bị @Model.AssetCode tại kho?');">
+                        <i class='bx bx-revision me-1.5 fs-5'></i> Kích hoạt lại
+                    </button>
+                </form>
             }
         </div>
     </div>
@@ -223,7 +242,14 @@
                                                         }
                                                     </td>
                                                     <td>
-                                                        <span class="text-dark fw-bold"><i class='bx bx-door-open me-1 text-primary'></i>@trans.ToRoom.RoomCode - @trans.ToRoom.RoomName</span>
+                                                        @if (trans.ToRoom != null)
+                                                        {
+                                                            <span class="text-dark fw-bold"><i class='bx bx-door-open me-1 text-primary'></i>@trans.ToRoom.RoomCode - @trans.ToRoom.RoomName</span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="text-secondary fw-bold"><i class='bx bx-archive me-1'></i>Kho / Chờ xử lý</span>
+                                                        }
                                                     </td>
                                                     <td>
                                                         <span class="fw-medium">@trans.TransferredByNavigation.FullName</span>
@@ -244,3 +270,37 @@
         </div>
     </div>
 </div>
+
+@if (User.IsInRole("Admin") && Model.IsActive)
+{
+    <div class="modal fade" id="deactivateDetailModal" tabindex="-1" aria-labelledby="deactivateDetailModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form asp-action="Deactivate" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="equipmentId" value="@Model.EquipmentId" />
+                    <div class="modal-header bg-danger text-white">
+                        <h5 class="modal-title fw-bold" id="deactivateDetailModalLabel">
+                            <i class='bx bx-power-off me-1'></i> Ngừng hoạt động & Đưa về kho
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="alert alert-warning border-0 mb-3">
+                            Thiết bị sẽ chuyển sang trạng thái <strong>Ngừng hoạt động</strong> và tự động thu hồi về <strong>Kho</strong>.
+                        </div>
+                        <div class="mb-2">
+                            <label for="detailDeactivateReason" class="form-label fw-semibold">Lý do ngừng hoạt động</label>
+                            <textarea name="reason" id="detailDeactivateReason" class="form-control" rows="3"
+                                      placeholder="Nhập lý do ngừng hoạt động..."></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer bg-light">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="btn btn-danger">Xác nhận ngừng hoạt động</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}

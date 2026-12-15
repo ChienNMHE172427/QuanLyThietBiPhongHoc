@@ -152,11 +152,11 @@ else if (User.IsInRole("Technician") && Model.TechnicianDashboard != null)
         <div class="col-12 col-md-6 col-lg-3">
             <div class="card-premium stat-card">
                 <div class="stat-icon orange">
-                    <i class='bx bx-trash'></i>
+                    <i class='bx bx-git-pull-request'></i>
                 </div>
                 <div class="stat-details">
                     <h3>@tech.PendingDisposals</h3>
-                    <p>Chờ duyệt thanh lý</p>
+                    <p>Chờ duyệt luân chuyển</p>
                 </div>
             </div>
         </div>
@@ -215,8 +215,8 @@ else if (User.IsInRole("Technician") && Model.TechnicianDashboard != null)
                     <a asp-controller="Equipments" asp-action="Transfers" class="btn btn-outline-primary text-start p-3 fw-semibold">
                         <i class='bx bx-transfer me-2'></i> Quản lý luân chuyển
                     </a>
-                    <a asp-controller="Equipments" asp-action="Disposals" class="btn btn-outline-danger text-start p-3 fw-semibold">
-                        <i class='bx bx-trash me-2'></i> Quản lý thanh lý
+                    <a asp-controller="Equipments" asp-action="Index" class="btn btn-outline-info text-start p-3 fw-semibold">
+                        <i class='bx bx-devices me-2'></i> Quản lý thiết bị
                     </a>
                     <a asp-controller="TechnicianIncidents" asp-action="Index" class="btn btn-outline-warning text-start p-3 fw-semibold">
                         <i class='bx bx-wrench me-2'></i> Sự cố được giao

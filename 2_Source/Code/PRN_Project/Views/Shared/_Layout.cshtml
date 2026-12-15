@@ -44,8 +44,8 @@
                         </a>
                     </li>
                     <li>
-                        <a asp-controller="EquipmentCategory" asp-action="Index" class="@(currentController == "EquipmentCategory" ? "active" : "")">
-                            <i class='bx bx-category'></i> Danh mục Thiết bị
+                        <a asp-controller="Equipments" asp-action="Index" class="@(currentController == "Equipments" && ViewContext.RouteData.Values["action"]?.ToString() == "Index" ? "active" : "")">
+                            <i class='bx bx-devices'></i> Quản lý Thiết bị
                         </a>
                     </li>
                     <li>
@@ -54,50 +54,36 @@
                         </a>
                     </li>
                     <li>
-                        <a asp-controller="Equipments" asp-action="Disposals" class="@(currentController == "Equipments" && ViewContext.RouteData.Values["action"]?.ToString() == "Disposals" ? "active" : "")">
-                            <i class='bx bx-trash-alt'></i> Yêu cầu Thanh lý
+                        <a asp-controller="TechnicianIncidents" asp-action="Index" class="@(currentController == "TechnicianIncidents" ? "active" : "")">
+                            <i class='bx bx-wrench'></i> Sự cố & Bảo trì
+                        </a>
+                    </li>
+                    <li>
+                        <a asp-controller="TechnicianManagement" asp-action="Index" class="@(currentController == "TechnicianManagement" ? "active" : "")">
+                            <i class='bx bx-group'></i> Quản lý Kỹ thuật viên
                         </a>
                     </li>
                 }
 
-                @if (User.IsInRole("Technician") || User.IsInRole("Admin"))
+                @if (User.IsInRole("Technician"))
                 {
                     <li class="menu-header">Kỹ thuật (Technician)</li>
 
                     <li>
                         <a asp-controller="Equipments" asp-action="Index" class="@(currentController == "Equipments" && ViewContext.RouteData.Values["action"]?.ToString() == "Index" ? "active" : "")">
-                            <i class='bx bx-laptop'></i> Kho Thiết bị
+                            <i class='bx bx-devices'></i> Quản lý Thiết bị
                         </a>
                     </li>
-                    @if (User.IsInRole("Technician"))
-                    {
-                        <li>
-                            <a asp-controller="Equipments" asp-action="Transfers" class="@(currentController == "Equipments" && ViewContext.RouteData.Values["action"]?.ToString() == "Transfers" ? "active" : "")">
-                                <i class='bx bx-transfer'></i> Luân chuyển
-                            </a>
-                        </li>
-                    }
+                    <li>
+                        <a asp-controller="Equipments" asp-action="Transfers" class="@(currentController == "Equipments" && ViewContext.RouteData.Values["action"]?.ToString() == "Transfers" ? "active" : "")">
+                            <i class='bx bx-transfer'></i> Luân chuyển
+                        </a>
+                    </li>
                     <li>
                         <a asp-controller="TechnicianIncidents" asp-action="Index" class="@(currentController == "TechnicianIncidents" ? "active" : "")">
                             <i class='bx bx-wrench'></i> Sự cố & Bảo trì
                         </a>
                     </li>
-                    @if (User.IsInRole("Admin"))
-                    {
-                        <li>
-                            <a asp-controller="TechnicianManagement" asp-action="Index" class="@(currentController == "TechnicianManagement" ? "active" : "")">
-                                <i class='bx bx-group'></i> Quản lý Kỹ thuật viên
-                            </a>
-                        </li>
-                    }
-                    @if (User.IsInRole("Technician"))
-                    {
-                        <li>
-                            <a asp-controller="Equipments" asp-action="Disposals" class="@(currentController == "Equipments" && ViewContext.RouteData.Values["action"]?.ToString() == "Disposals" ? "active" : "")">
-                                <i class='bx bx-trash-alt'></i> Đề xuất Thanh lý
-                            </a>
-                        </li>
-                    }
                 }
 
                 @if (User.IsInRole("Lecturer"))

@@ -71,7 +71,7 @@ namespace PRN_Project.Controllers
                     AssignedPendingIncidents = await _context.IncidentReports.CountAsync(i => i.AssignedTo == userId && (i.Status == "Pending" || i.Status == "InProgress")),
                     ResolvedIncidents = await _context.IncidentReports.CountAsync(i => i.AssignedTo == userId && i.Status == "Resolved"),
                     TotalTransferred = await _context.TransferHistories.CountAsync(t => t.TransferredBy == userId),
-                    PendingDisposals = await _context.DisposalRequests.CountAsync(d => d.ProposedBy == userId && d.Status == "Pending")
+                    PendingDisposals = await _context.TransferRequests.CountAsync(t => t.ProposedBy == userId && t.Status == "Pending")
                 };
                 
                 var assignedIncidents = await _context.IncidentReports
