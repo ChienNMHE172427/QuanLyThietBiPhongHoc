@@ -8,10 +8,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Moq;
 using PRN_Project.Controllers;
+using PRN_Project.Hubs;
 using PRN_Project.Models;
 using Xunit;
 
@@ -29,9 +31,9 @@ namespace PRN_Project.Tests
             return new AppDbContext(options);
         }
 
-        private static EquipmentRequestsController CreateController(AppDbContext context, int userId, string role, string name = "Test User")
+        private static EquipmentRequestsController CreateController(AppDbContext context, int userId, string role, string name = "Test User", IHubContext<CemsHub>? hub = null)
         {
-            var controller = new EquipmentRequestsController(context);
+            var controller = new EquipmentRequestsController(context, hub);
             var user = new ClaimsPrincipal(new ClaimsIdentity(new[]
             {
                 new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
@@ -69,8 +71,8 @@ namespace PRN_Project.Tests
             );
 
             context.EquipmentCategories.AddRange(
-                new EquipmentCategory { CategoryId = 1, CategoryName = "Máy chiếu", CreatedAt = now },
-                new EquipmentCategory { CategoryId = 2, CategoryName = "Âm thanh", CreatedAt = now }
+                new EquipmentCategory { CategoryId = 1, CategoryCode = "MC", CategoryName = "Máy Chiếu", CreatedAt = now },
+                new EquipmentCategory { CategoryId = 2, CategoryCode = "AT", CategoryName = "Âm Thanh", CreatedAt = now }
             );
 
             context.SaveChanges();
@@ -563,6 +565,93 @@ namespace PRN_Project.Tests
             Assert.Equal("EquipmentRequestRejected", notif.Type);
             Assert.Equal("EquipmentRequest", notif.RelatedEntityType);
             Assert.Equal(1, notif.RelatedEntityId);
+        }
+
+        [Fact]
+        public async Task Index_ServerSideSortAndPagination_PageSize10()
+        {
+            using var context = CreateInMemoryContext();
+            SeedBaseScenario(context);
+            var now = DateTime.Now;
+
+            for (int i = 1; i <= 12; i++)
+            {
+                context.EquipmentRequests.Add(new EquipmentRequest
+                {
+                    RequestId = i,
+                    RoomId = i % 2 == 0 ? 20 : 10,
+                    CategoryId = 1,
+                    RequestedBy = 2,
+                    Quantity = i,
+                    Reason = $"Yêu cầu {i}",
+                    Status = "Pending",
+                    RequestedAt = now.AddMinutes(-i)
+                });
+            }
+            await context.SaveChangesAsync();
+
+            var controller = CreateController(context, 1, "Admin");
+
+            var p1 = await controller.Index(null, null, null, null, sortBy: "quantity", sortDir: "desc", page: 1);
+            var v1 = Assert.IsType<ViewResult>(p1);
+            var m1 = Assert.IsType<EquipmentRequestListViewModel>(v1.Model);
+            Assert.Equal(12, m1.TotalItems);
+            Assert.Equal(2, m1.TotalPages);
+            Assert.Equal(10, m1.Requests.Count);
+            Assert.Equal(12, m1.Requests.First().Quantity);
+
+            var p2 = await controller.Index(null, null, null, null, sortBy: "quantity", sortDir: "desc", page: 2);
+            var v2 = Assert.IsType<ViewResult>(p2);
+            var m2 = Assert.IsType<EquipmentRequestListViewModel>(v2.Model);
+            Assert.Equal(2, m2.Requests.Count);
+            Assert.Equal(1, m2.Requests.Last().Quantity);
+        }
+
+        [Fact]
+        public async Task Approve_And_Reject_EmitSignalRDataChanged()
+        {
+            using var context = CreateInMemoryContext();
+            SeedBaseScenario(context);
+            var now = DateTime.Now;
+            context.Equipments.Add(new Equipment { EquipmentId = 101, AssetCode = "MC-001", EquipmentName = "Epson", CategoryId = 1, CurrentRoomId = null, Status = "InUse", IsActive = true, CreatedBy = 1, CreatedAt = now });
+            context.EquipmentRequests.AddRange(
+                new EquipmentRequest { RequestId = 1, RoomId = 10, CategoryId = 1, RequestedBy = 2, Quantity = 1, Reason = "Req 1", Status = "Pending", RequestedAt = now },
+                new EquipmentRequest { RequestId = 2, RoomId = 10, CategoryId = 1, RequestedBy = 2, Quantity = 1, Reason = "Req 2", Status = "Pending", RequestedAt = now }
+            );
+            await context.SaveChangesAsync();
+
+            var (hubMock, clientProxyMock) = MockHubHelper.CreateHubMock();
+            var controller = CreateController(context, 1, "Admin", "Admin", hubMock.Object);
+
+            await controller.Approve(1, new List<int> { 101 }, "OK");
+            await controller.Reject(2, "Hết hàng");
+
+            MockHubHelper.VerifyDataChangedSent(clientProxyMock, Times.Exactly(2));
+        }
+
+        [Fact]
+        public async Task Approve_DbUpdateConcurrencyException_RollsBackAndSetsErrorMessage()
+        {
+            var options = new DbContextOptionsBuilder<AppDbContext>()
+                .UseInMemoryDatabase(Guid.NewGuid().ToString())
+                .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
+                .Options;
+
+            using var context = new ThrowingAppDbContext(options);
+            SeedBaseScenario(context);
+            var now = DateTime.Now;
+            context.Equipments.Add(new Equipment { EquipmentId = 101, AssetCode = "MC-001", EquipmentName = "Epson", CategoryId = 1, CurrentRoomId = null, Status = "InUse", IsActive = true, CreatedBy = 1, CreatedAt = now });
+            context.EquipmentRequests.Add(new EquipmentRequest { RequestId = 1, RoomId = 10, CategoryId = 1, RequestedBy = 2, Quantity = 1, Reason = "Req 1", Status = "Pending", RequestedAt = now });
+            await context.SaveChangesAsync();
+
+            context.ExceptionFactory = () => new DbUpdateConcurrencyException("RowVersion mismatch");
+            var controller = CreateController(context, 1, "Admin");
+
+            var result = await controller.Approve(1, new List<int> { 101 }, "OK");
+
+            Assert.IsType<RedirectToActionResult>(result);
+            Assert.NotNull(controller.TempData["ErrorMessage"]);
+            Assert.Contains("thay đổi bởi thao tác khác", controller.TempData["ErrorMessage"]!.ToString());
         }
     }
 }

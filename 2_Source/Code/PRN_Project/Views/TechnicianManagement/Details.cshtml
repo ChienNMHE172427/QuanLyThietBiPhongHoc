@@ -71,14 +71,14 @@
             else
             {
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table class="table table-hover align-middle mb-0" id="techCurrentIncidentsTable">
                         <thead class="table-light">
                             <tr>
-                                <th>Mã sự cố</th>
-                                <th>Phòng</th>
-                                <th>Thiết bị</th>
-                                <th>Trạng thái</th>
-                                <th>Hạn tiếp nhận</th>
+                                <th class="sortable-col" data-sort-type="number">Mã sự cố</th>
+                                <th class="sortable-col" data-sort-type="text">Phòng</th>
+                                <th class="sortable-col" data-sort-type="text">Thiết bị</th>
+                                <th class="sortable-col" data-sort-type="text">Trạng thái</th>
+                                <th class="sortable-col" data-sort-type="date">Hạn tiếp nhận</th>
                                 <th class="text-end">Thao tác</th>
                             </tr>
                         </thead>
@@ -86,10 +86,10 @@
                             @foreach (var item in Model.CurrentIncidents)
                             {
                                 <tr>
-                                    <td class="fw-semibold">INC-#@item.IncidentId</td>
-                                    <td>@item.Room.RoomCode</td>
-                                    <td>@item.Equipment.AssetCode - @item.Equipment.EquipmentName</td>
-                                    <td>
+                                    <td class="fw-semibold" data-sort-value="@item.IncidentId">INC-#@item.IncidentId</td>
+                                    <td data-sort-value="@item.Room.RoomCode">@item.Room.RoomCode</td>
+                                    <td data-sort-value="@item.Equipment.AssetCode">@item.Equipment.AssetCode - @item.Equipment.EquipmentName</td>
+                                    <td data-sort-value="@(item.Status == "Pending" ? "Chờ tiếp nhận" : "Đang xử lý")">
                                         @if (item.Status == "Pending")
                                         {
                                             <span class="badge bg-warning text-dark">Chờ tiếp nhận</span>
@@ -99,7 +99,7 @@
                                             <span class="badge bg-info text-dark">Đang xử lý</span>
                                         }
                                     </td>
-                                    <td>@(item.DueDate.HasValue ? item.DueDate.Value.ToString("dd/MM/yyyy HH:mm") : "—")</td>
+                                    <td data-sort-value="@(item.DueDate.HasValue ? item.DueDate.Value.ToString("yyyy-MM-ddTHH:mm:ss") : "")">@(item.DueDate.HasValue ? item.DueDate.Value.ToString("dd/MM/yyyy HH:mm") : "—")</td>
                                     <td class="text-end">
                                         <a asp-controller="TechnicianIncidents" asp-action="Details" asp-route-id="@item.IncidentId" class="btn btn-sm btn-outline-primary">
                                             Xem sự cố
@@ -127,28 +127,28 @@
             else
             {
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table class="table table-hover align-middle mb-0" id="techCompletedIncidentsTable">
                         <thead class="table-light">
                             <tr>
-                                <th>Mã sự cố</th>
-                                <th>Phòng</th>
-                                <th>Thiết bị</th>
-                                <th>Hoàn thành lúc</th>
-                                <th>Ghi chú xử lý</th>
+                                <th class="sortable-col" data-sort-type="number">Mã sự cố</th>
+                                <th class="sortable-col" data-sort-type="text">Phòng</th>
+                                <th class="sortable-col" data-sort-type="text">Thiết bị</th>
+                                <th class="sortable-col" data-sort-type="date" data-default-dir="desc">Hoàn thành lúc</th>
+                                <th class="sortable-col" data-sort-type="text">Ghi chú xử lý</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach (var item in Model.CompletedIncidents)
                             {
                                 <tr>
-                                    <td>
+                                    <td data-sort-value="@item.IncidentId">
                                         <a asp-controller="TechnicianIncidents" asp-action="Details" asp-route-id="@item.IncidentId" class="fw-semibold text-decoration-none">
                                             INC-#@item.IncidentId
                                         </a>
                                     </td>
-                                    <td>@item.Room.RoomCode</td>
-                                    <td>@item.Equipment.AssetCode - @item.Equipment.EquipmentName</td>
-                                    <td class="small text-muted">@(item.ResolvedAt?.ToString("dd/MM/yyyy HH:mm") ?? "—")</td>
+                                    <td data-sort-value="@item.Room.RoomCode">@item.Room.RoomCode</td>
+                                    <td data-sort-value="@item.Equipment.AssetCode">@item.Equipment.AssetCode - @item.Equipment.EquipmentName</td>
+                                    <td class="small text-muted" data-sort-value="@(item.ResolvedAt?.ToString("yyyy-MM-ddTHH:mm:ss") ?? "")">@(item.ResolvedAt?.ToString("dd/MM/yyyy HH:mm") ?? "—")</td>
                                     <td class="small">@(item.ResolutionNote ?? "—")</td>
                                 </tr>
                             }
@@ -159,3 +159,14 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            if (window.CemsTable) {
+                window.CemsTable.init('#techCurrentIncidentsTable', { pageSize: 10 });
+                window.CemsTable.init('#techCompletedIncidentsTable', { pageSize: 10 });
+            }
+        });
+    </script>
+}

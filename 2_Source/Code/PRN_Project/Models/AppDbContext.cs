@@ -99,6 +99,11 @@ public partial class AppDbContext : DbContext
         modelBuilder.Entity<TransferRequest>(entity =>
         {
             entity.HasKey(e => e.RequestId);
+
+            entity.HasIndex(e => e.EquipmentId, "IX_UQ_TransferReq_PendingEquipment")
+                .IsUnique()
+                .HasFilter("([Status] = 'Pending')");
+
             entity.Property(e => e.RequestId).HasColumnName("RequestID");
             entity.Property(e => e.EquipmentId).HasColumnName("EquipmentID");
             entity.Property(e => e.FromRoomId).HasColumnName("FromRoomID");
@@ -111,6 +116,9 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.Status)
                 .HasMaxLength(30)
                 .HasDefaultValue("Pending");
+            entity.Property(e => e.RowVersion)
+                .IsRowVersion()
+                .IsConcurrencyToken();
 
             entity.HasOne(d => d.ApprovedByNavigation).WithMany()
                 .HasForeignKey(d => d.ApprovedBy)
@@ -168,6 +176,9 @@ public partial class AppDbContext : DbContext
                 .HasDefaultValue("InUse");
             entity.Property(e => e.Supplier).HasMaxLength(150);
             entity.Property(e => e.UpdatedAt).HasPrecision(0);
+            entity.Property(e => e.RowVersion)
+                .IsRowVersion()
+                .IsConcurrencyToken();
 
             entity.HasOne(d => d.Category).WithMany(p => p.Equipment)
                 .HasForeignKey(d => d.CategoryId)
@@ -193,9 +204,14 @@ public partial class AppDbContext : DbContext
         {
             entity.HasKey(e => e.CategoryId);
 
+            entity.HasIndex(e => e.CategoryCode, "UQ_EquipmentCategories_Code").IsUnique();
+
             entity.HasIndex(e => e.CategoryName, "UQ_EquipmentCategories_Name").IsUnique();
 
             entity.Property(e => e.CategoryId).HasColumnName("CategoryID");
+            entity.Property(e => e.CategoryCode)
+                .HasMaxLength(20)
+                .IsRequired();
             entity.Property(e => e.CategoryName).HasMaxLength(150);
             entity.Property(e => e.CreatedAt)
                 .HasPrecision(0)
@@ -225,6 +241,9 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.CompletedAt).HasPrecision(0);
             entity.Property(e => e.AdminNote).HasMaxLength(500);
             entity.Property(e => e.HandoverNote).HasMaxLength(500);
+            entity.Property(e => e.RowVersion)
+                .IsRowVersion()
+                .IsConcurrencyToken();
 
             entity.HasOne(d => d.Room).WithMany()
                 .HasForeignKey(d => d.RoomId)
@@ -285,6 +304,10 @@ public partial class AppDbContext : DbContext
         {
             entity.HasKey(e => e.IncidentId);
 
+            entity.HasIndex(e => e.EquipmentId, "IX_UQ_Incident_ActiveEquipment")
+                .IsUnique()
+                .HasFilter("([Status] IN ('Pending', 'InProgress'))");
+
             entity.HasIndex(e => new { e.EquipmentId, e.Status }, "IX_Incident_Equipment");
 
             entity.HasIndex(e => e.DueDate, "IX_Incident_Overdue").HasFilter("([Status] IN ('Pending', 'InProgress'))");
@@ -305,6 +328,9 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.Status)
                 .HasMaxLength(30)
                 .HasDefaultValue("Pending");
+            entity.Property(e => e.RowVersion)
+                .IsRowVersion()
+                .IsConcurrencyToken();
 
             entity.HasOne(d => d.AssignedToNavigation).WithMany(p => p.IncidentReportAssignedToNavigations)
                 .HasForeignKey(d => d.AssignedTo)

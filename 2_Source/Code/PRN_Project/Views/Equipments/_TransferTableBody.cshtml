@@ -2,7 +2,7 @@
 
 @if (!Model.Any())
 {
-    <tr>
+    <tr data-empty-row="true">
         <td colspan="6" class="text-center text-muted py-4">
             <i class='bx bx-search-alt-2 fs-2 d-block mb-2'></i>
             Không tìm thấy thiết bị nào cần điều chuyển.
@@ -13,12 +13,18 @@ else
 {
     foreach (var item in Model)
     {
+        string statusText = item.Status switch
+        {
+            "InUse" => "Đang sử dụng",
+            "PendingRepair" => "Chờ sửa chữa",
+            _ => item.Status
+        };
         <tr>
-            <td class="fw-bold">@item.AssetCode</td>
-            <td>@item.EquipmentName</td>
-            <td><span class="badge bg-light text-dark border">@item.CategoryName</span></td>
-            <td><span class="fw-medium text-dark"><i class='bx bx-door-open text-primary me-1'></i>@item.RoomDisplayName</span></td>
-            <td>
+            <td class="fw-bold" data-sort-value="@item.AssetCode">@item.AssetCode</td>
+            <td data-sort-value="@item.EquipmentName">@item.EquipmentName</td>
+            <td data-sort-value="@item.CategoryName"><span class="badge bg-light text-dark border">@item.CategoryName</span></td>
+            <td data-sort-value="@item.RoomDisplayName"><span class="fw-medium text-dark"><i class='bx bx-door-open text-primary me-1'></i>@item.RoomDisplayName</span></td>
+            <td data-sort-value="@statusText">
                 @switch (item.Status)
                 {
                     case "InUse":
@@ -26,9 +32,6 @@ else
                         break;
                     case "PendingRepair":
                         <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-2.5 py-1.5"><i class='bx bx-error-circle me-1'></i>Chờ sửa chữa</span>
-                        break;
-                    case "UnderMaintenance":
-                        <span class="badge bg-info-subtle text-info border border-info-subtle px-2.5 py-1.5"><i class='bx bx-wrench me-1'></i>Đang bảo trì</span>
                         break;
                     default:
                         <span class="badge bg-light text-dark border px-2.5 py-1.5">@item.Status</span>

@@ -135,7 +135,6 @@ else
                                             {
                                                 "InUse" => "Đang sử dụng",
                                                 "PendingRepair" => "Chờ sửa chữa",
-                                                "UnderMaintenance" => "Đang bảo trì",
                                                 _ => item.Status
                                             };
                                             string warrantySortValue = item.WarrantyExpiry?.ToString("yyyy-MM-dd") ?? "";
@@ -167,11 +166,6 @@ else
                                                             case "PendingRepair":
                                                                 <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-2.5 py-1.5">
                                                                     <i class='bx bx-error-circle me-1'></i>Chờ sửa chữa
-                                                                </span>
-                                                                break;
-                                                            case "UnderMaintenance":
-                                                                <span class="badge bg-info-subtle text-info border border-info-subtle px-2.5 py-1.5">
-                                                                    <i class='bx bx-wrench me-1'></i>Đang bảo trì
                                                                 </span>
                                                                 break;
                                                             default:

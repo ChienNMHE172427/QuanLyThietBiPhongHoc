@@ -264,13 +264,25 @@ namespace PRN_Project.Controllers
                 RelatedEntityId = incident.IncidentId
             });
 
-            await _context.SaveChangesAsync();
-            if (_hubContext != null)
+            try
             {
-                await _hubContext.Clients.All.SendAsync("DataChanged");
+                await _context.SaveChangesAsync();
+                if (_hubContext != null)
+                {
+                    await _hubContext.Clients.All.SendAsync("DataChanged");
+                }
+
+                TempData["SuccessMessage"] = $"Đã thu hồi phân công sự cố INC-#{incident.IncidentId}. Bạn có thể phân công lại tại trang Sự cố & Bảo trì.";
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                TempData["ErrorMessage"] = "Sự cố vừa được kỹ thuật viên tiếp nhận hoặc cập nhật bởi thao tác khác. Vui lòng kiểm tra lại.";
+            }
+            catch (DbUpdateException)
+            {
+                TempData["ErrorMessage"] = "Có lỗi xảy ra khi thu hồi phân công sự cố. Vui lòng thử lại.";
             }
 
-            TempData["SuccessMessage"] = $"Đã thu hồi phân công sự cố INC-#{incident.IncidentId}. Bạn có thể phân công lại tại trang Sự cố & Bảo trì.";
             return RedirectToAction(nameof(Index));
         }
     }

@@ -16,28 +16,30 @@
     <div class="card shadow mb-4 border-0">
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
+                <table class="table table-hover align-middle mb-0" id="categoryTable">
                     <thead class="table-light">
                         <tr>
-                            <th>Tên danh mục</th>
-                            <th>Ngày tạo</th>
-                            <th class="text-center">Số lượng thiết bị</th>
+                            <th class="sortable-col" data-sort-type="text">Mã danh mục</th>
+                            <th class="sortable-col" data-sort-type="text">Tên danh mục</th>
+                            <th class="sortable-col" data-sort-type="date">Ngày tạo</th>
+                            <th class="text-center sortable-col" data-sort-type="number">Số lượng thiết bị</th>
                             <th class="text-end">Thao tác</th>
                         </tr>
                     </thead>
                     <tbody>
                         @if (!Model.Any())
                         {
-                            <tr>
-                                <td colspan="4" class="text-center py-4 text-muted">Không có danh mục nào.</td>
+                            <tr data-empty-row="true">
+                                <td colspan="5" class="text-center py-4 text-muted">Không có danh mục nào.</td>
                             </tr>
                         }
                         @foreach (var item in Model)
                         {
                             <tr>
-                                <td class="fw-medium text-dark">@item.CategoryName</td>
-                                <td>@item.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
-                                <td class="text-center">
+                                <td class="fw-bold text-primary" data-sort-value="@item.CategoryCode">@item.CategoryCode</td>
+                                <td class="fw-medium text-dark" data-sort-value="@item.CategoryName">@item.CategoryName</td>
+                                <td data-sort-value="@item.CreatedAt.ToString("yyyy-MM-ddTHH:mm:ss")">@item.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td class="text-center" data-sort-value="@item.EquipmentCount">
                                     <span class="badge bg-info text-dark rounded-pill">@item.EquipmentCount</span>
                                 </td>
                                 <td class="text-end">
@@ -46,6 +48,7 @@
                                             <i class='bx bx-edit-alt'></i>
                                         </a>
                                         <form asp-action="Delete" asp-route-id="@item.CategoryId" method="post" style="display:inline;">
+                                            @Html.AntiForgeryToken()
                                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Xóa"
                                                     onclick="return confirm('Bạn có chắc chắn muốn xóa danh mục này? Hành động không thể hoàn tác!');">
                                                 <i class='bx bx-trash'></i>
@@ -61,3 +64,13 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            if (window.CemsTable) {
+                window.CemsTable.init('#categoryTable', { pageSize: 10 });
+            }
+        });
+    </script>
+}

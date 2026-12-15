@@ -11,6 +11,8 @@ public class EquipmentRequestListViewModel
     public int? RoomId { get; set; }
     public int? CategoryId { get; set; }
     public string? Status { get; set; }
+    public string? SortBy { get; set; }
+    public string? SortDir { get; set; }
 
     public int CurrentPage { get; set; } = 1;
     public int TotalPages { get; set; } = 1;

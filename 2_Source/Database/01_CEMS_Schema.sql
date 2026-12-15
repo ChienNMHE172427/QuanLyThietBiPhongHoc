@@ -48,7 +48,7 @@ CREATE TABLE Rooms (
     RoomType    NVARCHAR(50)    NULL
                     CONSTRAINT CHK_Rooms_RoomType
                     CHECK (RoomType IN (
-                        N'Phòng học (P)', N'Phòng LAB', N'Phòng hội trường', N'Nhà vệ sinh (WC)',
+                        N'Phòng học (P)', N'Phòng LAB', N'Phòng hội trường',
                         N'Lý thuyết', N'Thực hành', N'Hội trường', N'Khác'
                     )),
     IsActive    BIT             NOT NULL DEFAULT 1,
@@ -61,11 +61,13 @@ CREATE TABLE Rooms (
 -- 3. EquipmentCategories
 CREATE TABLE EquipmentCategories (
     CategoryID      INT             NOT NULL IDENTITY(1,1),
+    CategoryCode    NVARCHAR(20)    NOT NULL,
     CategoryName    NVARCHAR(150)   NOT NULL,
     Description     NVARCHAR(MAX)   NULL,
     CreatedAt       DATETIME2(0)    NOT NULL DEFAULT GETDATE(),
 
     CONSTRAINT PK_EquipmentCategories PRIMARY KEY (CategoryID),
+    CONSTRAINT UQ_EquipmentCategories_Code UNIQUE (CategoryCode),
     CONSTRAINT UQ_EquipmentCategories_Name UNIQUE (CategoryName)
 );
 
@@ -85,7 +87,7 @@ CREATE TABLE Equipments (
                         CONSTRAINT CHK_Equipments_Status
                         CHECK (Status IN (
                             'InUse', 'PendingRepair',
-                            'UnderMaintenance', 'ProposedDisposal', 'Disposed'
+                            'ProposedDisposal', 'Disposed'
                         )),
     IsActive        BIT             NOT NULL DEFAULT 1,
     Notes           NVARCHAR(MAX)   NULL,
@@ -93,6 +95,7 @@ CREATE TABLE Equipments (
     UpdatedBy       INT             NULL,
     CreatedAt       DATETIME2(0)    NOT NULL DEFAULT GETDATE(),
     UpdatedAt       DATETIME2(0)    NULL,
+    RowVersion      ROWVERSION      NOT NULL,
 
     CONSTRAINT PK_Equipments            PRIMARY KEY (EquipmentID),
     CONSTRAINT UQ_Equipments_AssetCode  UNIQUE (AssetCode),
@@ -187,6 +190,7 @@ CREATE TABLE IncidentReports (
     ResolutionNote  NVARCHAR(MAX)   NULL,
     DueDate         DATETIME2(0)    NULL,
     IsOverdue       BIT             NOT NULL DEFAULT 0,
+    RowVersion      ROWVERSION      NOT NULL,
 
     CONSTRAINT PK_IncidentReports PRIMARY KEY (IncidentID),
 
@@ -265,6 +269,7 @@ CREATE TABLE DisposalRequests (
     ProposedAt      DATETIME2(0)    NOT NULL DEFAULT GETDATE(),
     DecidedAt       DATETIME2(0)    NULL,
     AdminNote       NVARCHAR(500)   NULL,
+    RowVersion      ROWVERSION      NOT NULL,
 
     CONSTRAINT PK_DisposalRequests PRIMARY KEY (DisposalID),
 
@@ -299,6 +304,7 @@ CREATE TABLE TransferRequests (
     ProposedAt      DATETIME2(0)    NOT NULL DEFAULT GETDATE(),
     DecidedAt       DATETIME2(0)    NULL,
     AdminNote       NVARCHAR(500)   NULL,
+    RowVersion      ROWVERSION      NOT NULL,
     
     CONSTRAINT PK_TransferRequests PRIMARY KEY (RequestID),
     CONSTRAINT FK_TransferReq_Equipment FOREIGN KEY (EquipmentID) REFERENCES Equipments(EquipmentID) ON DELETE NO ACTION ON UPDATE NO ACTION,
@@ -408,6 +414,7 @@ CREATE TABLE EquipmentRequests (
     CompletedAt     DATETIME2(0)    NULL,
     AdminNote       NVARCHAR(500)   NULL,
     HandoverNote    NVARCHAR(500)   NULL,
+    RowVersion      ROWVERSION      NOT NULL,
 
     CONSTRAINT PK_EquipmentRequests PRIMARY KEY (RequestID),
     CONSTRAINT FK_EquipReq_Room FOREIGN KEY (RoomID) REFERENCES Rooms(RoomID) ON DELETE NO ACTION ON UPDATE NO ACTION,
@@ -451,6 +458,10 @@ CREATE INDEX IX_Incident_Status      ON IncidentReports (Status, ReportedAt DESC
 CREATE INDEX IX_Incident_Equipment   ON IncidentReports (EquipmentID, Status);
 CREATE INDEX IX_Incident_ReportedBy  ON IncidentReports (ReportedBy, ReportedAt DESC);
 CREATE INDEX IX_Incident_Overdue     ON IncidentReports (DueDate) WHERE Status IN ('Pending', 'InProgress');
+CREATE UNIQUE INDEX IX_UQ_Incident_ActiveEquipment ON IncidentReports (EquipmentID) WHERE Status IN ('Pending', 'InProgress');
+
+-- TransferRequests
+CREATE UNIQUE INDEX IX_UQ_TransferReq_PendingEquipment ON TransferRequests (EquipmentID) WHERE Status = 'Pending';
 
 -- MaintenanceTickets
 CREATE INDEX IX_Ticket_Status    ON MaintenanceTickets (Status, SentDate DESC);
@@ -528,7 +539,7 @@ CREATE VIEW vw_DashboardStats AS
 SELECT
     (SELECT COUNT(*) FROM Equipments WHERE Status = 'InUse' AND IsActive = 1)               AS TotalInUse,
     (SELECT COUNT(*) FROM Equipments WHERE Status = 'PendingRepair' AND IsActive = 1)       AS TotalPendingRepair,
-    (SELECT COUNT(*) FROM Equipments WHERE Status = 'UnderMaintenance' AND IsActive = 1)    AS TotalUnderMaintenance,
+    0                                                                                       AS TotalUnderMaintenance,
     (SELECT COUNT(*) FROM Equipments WHERE Status = 'ProposedDisposal' AND IsActive = 1)    AS TotalProposedDisposal,
     (SELECT COUNT(*) FROM Equipments WHERE Status = 'Disposed' AND IsActive = 1)            AS TotalDisposed,
     (SELECT COUNT(*) FROM IncidentReports WHERE Status = 'Pending')        AS OpenIncidents,
@@ -707,7 +718,7 @@ GO
 
 ALTER TABLE Rooms
 ADD CONSTRAINT CHK_Rooms_RoomType CHECK (RoomType IN (
-    N'Phòng học (P)', N'Phòng LAB', N'Phòng hội trường', N'Nhà vệ sinh (WC)',
+    N'Phòng học (P)', N'Phòng LAB', N'Phòng hội trường',
     N'Lý thuyết', N'Thực hành', N'Hội trường', N'Khác'
 ));
 PRINT 'Added new constraint CHK_Rooms_RoomType';

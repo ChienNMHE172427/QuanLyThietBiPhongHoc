@@ -81,7 +81,20 @@ namespace PRN_Project.Helpers
                 }
             }
 
-            await context.SaveChangesAsync();
+            try
+            {
+                await context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                context.ChangeTracker.Clear();
+                return 0;
+            }
+            catch (DbUpdateException)
+            {
+                context.ChangeTracker.Clear();
+                return 0;
+            }
 
             if (hubContext != null)
             {

@@ -28,9 +28,12 @@
 
                         <div class="row g-3">
                             <div class="col-md-6">
-                                <label asp-for="AssetCode" class="form-label fw-semibold text-dark">Mã tài sản <span class="text-danger">*</span></label>
-                                <input asp-for="AssetCode" class="form-control" placeholder="VD: EQ-P101-PRJ-001" />
-                                <span asp-validation-for="AssetCode" class="text-danger small"></span>
+                                <label asp-for="AssetCode" class="form-label fw-semibold text-dark">
+                                    Mã tài sản <span class="text-muted small fw-normal">(Tự động sinh)</span>
+                                </label>
+                                <input asp-for="AssetCode" id="AssetCodePreview" class="form-control bg-light fw-bold text-primary"
+                                       readonly placeholder="Chọn loại thiết bị để xem mã dự kiến..." />
+                                <small class="text-muted">Hệ thống tự động sinh mã theo loại thiết bị khi lưu.</small>
                             </div>
 
                             <div class="col-md-6">
@@ -89,4 +92,34 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const categorySelect = document.getElementById('CategoryId');
+            const assetPreview = document.getElementById('AssetCodePreview');
+            if (!categorySelect || !assetPreview) return;
+
+            async function updateAssetCodePreview() {
+                const catId = categorySelect.value;
+                if (!catId) {
+                    assetPreview.value = '';
+                    return;
+                }
+                try {
+                    const url = '@Url.Action("GetNextAssetCode", "Equipments")' + '?categoryId=' + encodeURIComponent(catId);
+                    const resp = await fetch(url);
+                    if (resp.ok) {
+                        const data = await resp.json();
+                        assetPreview.value = data.assetCode || '';
+                    }
+                } catch (e) {
+                    console.error('Error fetching next asset code:', e);
+                }
+            }
+
+            categorySelect.addEventListener('change', updateAssetCodePreview);
+            if (categorySelect.value) {
+                updateAssetCodePreview();
+            }
+        })();
+    </script>
 }

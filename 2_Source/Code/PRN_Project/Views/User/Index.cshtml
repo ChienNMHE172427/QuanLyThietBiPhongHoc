@@ -2,6 +2,15 @@
 
 @{
     ViewData["Title"] = "Quản lý tài khoản";
+    string currentSortBy = Model.SortBy ?? "";
+    string currentSortDir = string.Equals(Model.SortDir, "desc", System.StringComparison.OrdinalIgnoreCase) ? "desc" : "asc";
+    string NextDir(string col) => string.Equals(currentSortBy, col, System.StringComparison.OrdinalIgnoreCase) && currentSortDir == "asc" ? "desc" : "asc";
+    string SortIcon(string col)
+    {
+        if (!string.Equals(currentSortBy, col, System.StringComparison.OrdinalIgnoreCase))
+            return "bx bx-sort-alt-2 text-muted";
+        return currentSortDir == "asc" ? "bx bx-up-arrow-alt text-primary" : "bx bx-down-arrow-alt text-primary";
+    }
 }
 
 <div class="container-fluid mt-4">
@@ -16,6 +25,8 @@
     <div class="card shadow mb-4">
         <div class="card-body">
             <form asp-action="Index" method="get" class="row g-3" id="filterForm">
+                <input type="hidden" name="sortBy" value="@Model.SortBy" />
+                <input type="hidden" name="sortDir" value="@Model.SortDir" />
                 <div class="col-md-4">
                     <div class="input-group">
                         <span class="input-group-text bg-light"><i class='bx bx-search'></i></span>
@@ -48,11 +59,36 @@
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light">
                         <tr>
-                            <th>Mã NV/GV</th>
-                            <th>Họ và Tên</th>
-                            <th>Email</th>
-                            <th>Vai trò</th>
-                            <th>Trạng thái</th>
+                            <th>
+                                <a asp-action="Index" asp-route-searchTerm="@Model.SearchTerm" asp-route-roleFilter="@Model.RoleFilter" asp-route-statusFilter="@Model.StatusFilter"
+                                   asp-route-sortBy="usercode" asp-route-sortDir="@NextDir("usercode")" class="text-decoration-none text-dark d-inline-flex align-items-center gap-1">
+                                    Mã NV/GV <i class='@SortIcon("usercode")'></i>
+                                </a>
+                            </th>
+                            <th>
+                                <a asp-action="Index" asp-route-searchTerm="@Model.SearchTerm" asp-route-roleFilter="@Model.RoleFilter" asp-route-statusFilter="@Model.StatusFilter"
+                                   asp-route-sortBy="fullname" asp-route-sortDir="@NextDir("fullname")" class="text-decoration-none text-dark d-inline-flex align-items-center gap-1">
+                                    Họ và Tên <i class='@SortIcon("fullname")'></i>
+                                </a>
+                            </th>
+                            <th>
+                                <a asp-action="Index" asp-route-searchTerm="@Model.SearchTerm" asp-route-roleFilter="@Model.RoleFilter" asp-route-statusFilter="@Model.StatusFilter"
+                                   asp-route-sortBy="email" asp-route-sortDir="@NextDir("email")" class="text-decoration-none text-dark d-inline-flex align-items-center gap-1">
+                                    Email <i class='@SortIcon("email")'></i>
+                                </a>
+                            </th>
+                            <th>
+                                <a asp-action="Index" asp-route-searchTerm="@Model.SearchTerm" asp-route-roleFilter="@Model.RoleFilter" asp-route-statusFilter="@Model.StatusFilter"
+                                   asp-route-sortBy="role" asp-route-sortDir="@NextDir("role")" class="text-decoration-none text-dark d-inline-flex align-items-center gap-1">
+                                    Vai trò <i class='@SortIcon("role")'></i>
+                                </a>
+                            </th>
+                            <th>
+                                <a asp-action="Index" asp-route-searchTerm="@Model.SearchTerm" asp-route-roleFilter="@Model.RoleFilter" asp-route-statusFilter="@Model.StatusFilter"
+                                   asp-route-sortBy="isactive" asp-route-sortDir="@NextDir("isactive")" class="text-decoration-none text-dark d-inline-flex align-items-center gap-1">
+                                    Trạng thái <i class='@SortIcon("isactive")'></i>
+                                </a>
+                            </th>
                             <th class="text-end">Thao tác</th>
                         </tr>
                     </thead>
@@ -134,16 +170,16 @@
                 <nav>
                     <ul class="pagination justify-content-end mb-0">
                         <li class="page-item @(Model.CurrentPage == 1 ? "disabled" : "")">
-                            <a class="page-link" asp-action="Index" asp-route-page="@(Model.CurrentPage - 1)" asp-route-searchTerm="@Model.SearchTerm" asp-route-roleFilter="@Model.RoleFilter" asp-route-statusFilter="@Model.StatusFilter">Trang trước</a>
+                            <a class="page-link" asp-action="Index" asp-route-page="@(Model.CurrentPage - 1)" asp-route-searchTerm="@Model.SearchTerm" asp-route-roleFilter="@Model.RoleFilter" asp-route-statusFilter="@Model.StatusFilter" asp-route-sortBy="@Model.SortBy" asp-route-sortDir="@Model.SortDir">Trang trước</a>
                         </li>
                         @for (int i = 1; i <= Model.TotalPages; i++)
                         {
                             <li class="page-item @(Model.CurrentPage == i ? "active" : "")">
-                                <a class="page-link" asp-action="Index" asp-route-page="@i" asp-route-searchTerm="@Model.SearchTerm" asp-route-roleFilter="@Model.RoleFilter" asp-route-statusFilter="@Model.StatusFilter">@i</a>
+                                <a class="page-link" asp-action="Index" asp-route-page="@i" asp-route-searchTerm="@Model.SearchTerm" asp-route-roleFilter="@Model.RoleFilter" asp-route-statusFilter="@Model.StatusFilter" asp-route-sortBy="@Model.SortBy" asp-route-sortDir="@Model.SortDir">@i</a>
                             </li>
                         }
                         <li class="page-item @(Model.CurrentPage == Model.TotalPages ? "disabled" : "")">
-                            <a class="page-link" asp-action="Index" asp-route-page="@(Model.CurrentPage + 1)" asp-route-searchTerm="@Model.SearchTerm" asp-route-roleFilter="@Model.RoleFilter" asp-route-statusFilter="@Model.StatusFilter">Trang sau</a>
+                            <a class="page-link" asp-action="Index" asp-route-page="@(Model.CurrentPage + 1)" asp-route-searchTerm="@Model.SearchTerm" asp-route-roleFilter="@Model.RoleFilter" asp-route-statusFilter="@Model.StatusFilter" asp-route-sortBy="@Model.SortBy" asp-route-sortDir="@Model.SortDir">Trang sau</a>
                         </li>
                     </ul>
                 </nav>

@@ -21,7 +21,6 @@ namespace PRN_Project.Models
         {
             "InUse" => "Đang sử dụng",
             "PendingRepair" => "Chờ sửa chữa",
-            "UnderMaintenance" => "Đang bảo trì ngoài",
             "ProposedDisposal" => "Đề xuất thanh lý",
             "Disposed" => "Đã thanh lý",
             _ => Status

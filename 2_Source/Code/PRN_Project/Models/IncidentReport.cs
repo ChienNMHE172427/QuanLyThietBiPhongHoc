@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 
 namespace PRN_Project.Models;
 
@@ -30,6 +31,9 @@ public partial class IncidentReport
     public DateTime? DueDate { get; set; }
 
     public bool IsOverdue { get; set; }
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 
     public virtual User? AssignedToNavigation { get; set; }
 

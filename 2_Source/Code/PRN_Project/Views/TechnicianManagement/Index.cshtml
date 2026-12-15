@@ -75,38 +75,38 @@
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
+                <table class="table table-hover align-middle mb-0" id="techManagementTable">
                     <thead class="table-light">
                         <tr>
-                            <th>Mã KTV</th>
-                            <th>Họ và Tên</th>
-                            <th>Liên hệ</th>
-                            <th>Trạng thái</th>
-                            <th>Công việc hiện tại</th>
-                            <th class="text-center">Đã hoàn thành</th>
+                            <th class="sortable-col" data-sort-type="text">Mã KTV</th>
+                            <th class="sortable-col" data-sort-type="text">Họ và Tên</th>
+                            <th class="sortable-col" data-sort-type="text">Liên hệ</th>
+                            <th class="sortable-col" data-sort-type="text">Trạng thái</th>
+                            <th class="sortable-col" data-sort-type="text">Công việc hiện tại</th>
+                            <th class="text-center sortable-col" data-sort-type="number">Đã hoàn thành</th>
                             <th class="text-end">Thao tác</th>
                         </tr>
                     </thead>
                     <tbody>
                         @if (!Model.Technicians.Any())
                         {
-                            <tr>
+                            <tr data-empty-row="true">
                                 <td colspan="7" class="text-center py-4 text-muted">Không tìm thấy Kỹ thuật viên nào.</td>
                             </tr>
                         }
                         @foreach (var tech in Model.Technicians)
                         {
                             <tr>
-                                <td class="fw-semibold text-primary">@tech.UserCode</td>
-                                <td class="fw-medium">@tech.FullName</td>
-                                <td>
+                                <td class="fw-semibold text-primary" data-sort-value="@tech.UserCode">@tech.UserCode</td>
+                                <td class="fw-medium" data-sort-value="@tech.FullName">@tech.FullName</td>
+                                <td data-sort-value="@tech.Email">
                                     <div class="small">@tech.Email</div>
                                     @if (!string.IsNullOrEmpty(tech.PhoneNumber))
                                     {
                                         <div class="small text-muted">@tech.PhoneNumber</div>
                                     }
                                 </td>
-                                <td>
+                                <td data-sort-value="@tech.WorkStatusText">
                                     @switch (tech.WorkStatus)
                                     {
                                         case "Available":
@@ -123,7 +123,7 @@
                                             break;
                                     }
                                 </td>
-                                <td>
+                                <td data-sort-value="@(tech.CurrentIncidentId.HasValue ? $"INC-#{tech.CurrentIncidentId} {tech.CurrentRoomCode}" : "")">
                                     @if (tech.CurrentIncidentId.HasValue)
                                     {
                                         <div>
@@ -146,7 +146,7 @@
                                         <span class="text-muted small">Chưa có việc được giao</span>
                                     }
                                 </td>
-                                <td class="text-center">
+                                <td class="text-center" data-sort-value="@tech.ResolvedCount">
                                     <span class="badge bg-light text-dark border">@tech.ResolvedCount sự cố</span>
                                 </td>
                                 <td class="text-end">
@@ -209,6 +209,12 @@
 
 @section Scripts {
     <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            if (window.CemsTable) {
+                window.CemsTable.init('#techManagementTable', { pageSize: 10 });
+            }
+        });
+
         var revokeTechModal = document.getElementById('revokeTechModal');
         if (revokeTechModal) {
             revokeTechModal.addEventListener('show.bs.modal', function (event) {

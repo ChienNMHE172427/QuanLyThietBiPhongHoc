@@ -20,6 +20,15 @@
                         <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
                         <input type="hidden" asp-for="CategoryId" />
 
+                        <div class="mb-3">
+                            <label asp-for="CategoryCode" class="form-label fw-bold">Mã danh mục</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light"><i class='bx bx-barcode'></i></span>
+                                <input asp-for="CategoryCode" class="form-control bg-light fw-bold text-primary" readonly />
+                            </div>
+                            <small class="text-muted d-block mt-1">Mã danh mục được hệ thống cố định để bảo toàn chuỗi mã thiết bị.</small>
+                        </div>
+
                         <div class="mb-4">
                             <label asp-for="CategoryName" class="form-label fw-bold">Tên danh mục <span class="text-danger">*</span></label>
                             <div class="input-group">

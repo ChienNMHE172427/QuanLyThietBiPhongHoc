@@ -68,15 +68,15 @@
         else
         {
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
+                <table class="table table-hover align-middle mb-0" id="lecturerIncidentsTable">
                     <thead class="table-light text-muted uppercase fs-7">
                         <tr>
-                            <th class="ps-4">Mã tài sản</th>
-                            <th>Thiết bị</th>
-                            <th>Phòng</th>
-                            <th>Mô tả</th>
-                            <th>Trạng thái</th>
-                            <th>Ngày gửi</th>
+                            <th class="ps-4 sortable-col" data-sort-type="text">Mã tài sản</th>
+                            <th class="sortable-col" data-sort-type="text">Thiết bị</th>
+                            <th class="sortable-col" data-sort-type="text">Phòng</th>
+                            <th class="sortable-col" data-sort-type="text">Mô tả</th>
+                            <th class="sortable-col" data-sort-type="text">Trạng thái</th>
+                            <th class="sortable-col" data-sort-type="date" data-default-dir="desc">Ngày gửi</th>
                             <th class="pe-4 text-end">Thao tác</th>
                         </tr>
                     </thead>
@@ -84,18 +84,18 @@
                         @foreach (var incident in Model.Incidents)
                         {
                             <tr>
-                                <td class="ps-4 fw-bold">@incident.AssetCode</td>
-                                <td>@incident.EquipmentName</td>
-                                <td><span class="text-muted"><i class='bx bx-door-open me-1'></i>@incident.RoomDisplayName</span></td>
-                                <td style="max-width: 320px;">
+                                <td class="ps-4 fw-bold" data-sort-value="@incident.AssetCode">@incident.AssetCode</td>
+                                <td data-sort-value="@incident.EquipmentName">@incident.EquipmentName</td>
+                                <td data-sort-value="@incident.RoomDisplayName"><span class="text-muted"><i class='bx bx-door-open me-1'></i>@incident.RoomDisplayName</span></td>
+                                <td style="max-width: 320px;" data-sort-value="@incident.Description">
                                     <span class="d-inline-block text-truncate" style="max-width: 100%;" title="@incident.Description">
                                         @incident.Description
                                     </span>
                                 </td>
-                                <td>
+                                <td data-sort-value="@incident.StatusText">
                                     <span class="badge @incident.StatusBadgeClass px-2.5 py-1.5">@incident.StatusText</span>
                                 </td>
-                                <td class="text-nowrap">@incident.ReportedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td class="text-nowrap" data-sort-value="@incident.ReportedAt.ToString("yyyy-MM-ddTHH:mm:ss")">@incident.ReportedAt.ToString("dd/MM/yyyy HH:mm")</td>
                                 <td class="pe-4 text-end">
                                     <a asp-action="Details" asp-route-id="@incident.IncidentId" class="btn btn-sm btn-outline-primary">
                                         <i class='bx bx-detail me-1'></i> Chi tiết
@@ -112,6 +112,12 @@
 
 @section Scripts {
     <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            if (window.CemsTable) {
+                window.CemsTable.init('#lecturerIncidentsTable', { pageSize: 10 });
+            }
+        });
+
         (function () {
             const searchInput = document.getElementById('SearchInput');
             const form = document.getElementById('incidentFilterForm');

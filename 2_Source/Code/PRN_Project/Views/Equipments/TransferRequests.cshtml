@@ -34,22 +34,22 @@
     <div class="card border-0 shadow-sm bg-white rounded-3">
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
+                <table class="table table-hover align-middle mb-0" id="transferRequestsTable">
                     <thead class="table-light">
                         <tr>
-                            <th class="ps-4">Tài sản</th>
-                            <th>Đề xuất bởi</th>
-                            <th>Từ phòng</th>
-                            <th>Đến phòng</th>
-                            <th>Lý do</th>
-                            <th>Trạng thái</th>
+                            <th class="ps-4 sortable-col" data-sort-type="text">Tài sản</th>
+                            <th class="sortable-col" data-sort-type="date">Đề xuất bởi</th>
+                            <th class="sortable-col" data-sort-type="text">Từ phòng</th>
+                            <th class="sortable-col" data-sort-type="text">Đến phòng</th>
+                            <th class="sortable-col" data-sort-type="text">Lý do</th>
+                            <th class="sortable-col" data-sort-type="text">Trạng thái</th>
                             <th>Hành động</th>
                         </tr>
                     </thead>
                     <tbody>
                         @if (!Model.Requests.Any())
                         {
-                            <tr>
+                            <tr data-empty-row="true">
                                 <td colspan="7" class="text-center text-muted py-4">
                                     <i class='bx bx-search-alt-2 fs-2 d-block mb-2'></i>
                                     Không có yêu cầu luân chuyển nào.
@@ -61,18 +61,18 @@
                             foreach (var item in Model.Requests)
                             {
                                 <tr>
-                                    <td class="ps-4">
+                                    <td class="ps-4" data-sort-value="@item.AssetCode">
                                         <div class="fw-bold">@item.AssetCode</div>
                                         <small class="text-muted">@item.EquipmentName</small>
                                     </td>
-                                    <td>
+                                    <td data-sort-value="@item.ProposedAt.ToString("yyyy-MM-ddTHH:mm:ss")">
                                         <div class="fw-medium">@item.ProposedBy</div>
                                         <small class="text-muted">@item.ProposedAt.ToString("dd/MM/yyyy HH:mm")</small>
                                     </td>
-                                    <td><span class="text-muted"><i class='bx bx-door-open me-1'></i>@item.FromRoomDisplayName</span></td>
-                                    <td><span class="text-primary fw-medium"><i class='bx bxs-door-open me-1'></i>@item.ToRoomDisplayName</span></td>
-                                    <td style="max-width: 200px;" class="text-truncate" title="@item.Reason">@item.Reason</td>
-                                    <td>
+                                    <td data-sort-value="@item.FromRoomDisplayName"><span class="text-muted"><i class='bx bx-door-open me-1'></i>@item.FromRoomDisplayName</span></td>
+                                    <td data-sort-value="@item.ToRoomDisplayName"><span class="text-primary fw-medium"><i class='bx bxs-door-open me-1'></i>@item.ToRoomDisplayName</span></td>
+                                    <td style="max-width: 200px;" class="text-truncate" title="@item.Reason" data-sort-value="@item.Reason">@item.Reason</td>
+                                    <td data-sort-value="@item.Status">
                                         @switch (item.Status)
                                         {
                                             case "Pending":
@@ -168,3 +168,13 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            if (window.CemsTable) {
+                window.CemsTable.init('#transferRequestsTable', { pageSize: 10 });
+            }
+        });
+    </script>
+}

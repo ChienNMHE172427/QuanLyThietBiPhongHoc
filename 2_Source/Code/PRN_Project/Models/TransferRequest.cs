@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 
 namespace PRN_Project.Models;
 
@@ -26,6 +27,9 @@ public partial class TransferRequest
     public DateTime? DecidedAt { get; set; }
 
     public string? AdminNote { get; set; }
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 
     public virtual User? ApprovedByNavigation { get; set; }
 

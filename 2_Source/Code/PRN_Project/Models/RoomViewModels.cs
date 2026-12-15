@@ -10,6 +10,8 @@ namespace PRN_Project.Models
         public string SearchTerm { get; set; }
         public string StatusFilter { get; set; }
         public string TypeFilter { get; set; }
+        public string? SortBy { get; set; }
+        public string? SortDir { get; set; }
 
         public int CurrentPage { get; set; }
         public int TotalPages { get; set; }
@@ -18,20 +20,27 @@ namespace PRN_Project.Models
 
     public class CreateRoomViewModel : IValidatableObject
     {
-        [Required(ErrorMessage = "Mã phòng không được để trống")]
         [StringLength(20, ErrorMessage = "Mã phòng không vượt quá 20 ký tự")]
-        public string RoomCode { get; set; }
+        [Display(Name = "Mã phòng (Tự động)")]
+        public string? RoomCode { get; set; }
+
+        [Required(ErrorMessage = "Vui lòng nhập số phòng.")]
+        [Range(1, 999, ErrorMessage = "Số phòng phải từ 1 đến 999.")]
+        [Display(Name = "Số phòng")]
+        public int RoomNumber { get; set; }
 
         [Required(ErrorMessage = "Loại phòng không được để trống")]
         [StringLength(50, ErrorMessage = "Loại phòng không vượt quá 50 ký tự")]
-        public string RoomType { get; set; }
+        public string RoomType { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Vị trí không được để trống")]
         [StringLength(200, ErrorMessage = "Vị trí không vượt quá 200 ký tự")]
-        public string Location { get; set; }
+        public string Location { get; set; } = string.Empty;
 
         [Range(1, 1000, ErrorMessage = "Sức chứa phải từ 1 đến 1000")]
         public int? Capacity { get; set; }
+
+        public static IReadOnlyList<string> BuildingOptions => new[] { "Alpha", "Beta", "Delta", "Gamma" };
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
@@ -51,20 +60,27 @@ namespace PRN_Project.Models
         [Required]
         public int RoomId { get; set; }
 
-        [Required(ErrorMessage = "Mã phòng không được để trống")]
         [StringLength(20, ErrorMessage = "Mã phòng không vượt quá 20 ký tự")]
-        public string RoomCode { get; set; }
+        [Display(Name = "Mã phòng (Tự động)")]
+        public string? RoomCode { get; set; }
+
+        [Required(ErrorMessage = "Vui lòng nhập số phòng.")]
+        [Range(1, 999, ErrorMessage = "Số phòng phải từ 1 đến 999.")]
+        [Display(Name = "Số phòng")]
+        public int RoomNumber { get; set; }
 
         [Required(ErrorMessage = "Loại phòng không được để trống")]
         [StringLength(50, ErrorMessage = "Loại phòng không vượt quá 50 ký tự")]
-        public string RoomType { get; set; }
+        public string RoomType { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Vị trí không được để trống")]
         [StringLength(200, ErrorMessage = "Vị trí không vượt quá 200 ký tự")]
-        public string Location { get; set; }
+        public string Location { get; set; } = string.Empty;
 
         [Range(1, 1000, ErrorMessage = "Sức chứa phải từ 1 đến 1000")]
         public int? Capacity { get; set; }
+
+        public static IReadOnlyList<string> BuildingOptions => new[] { "Alpha", "Beta", "Delta", "Gamma" };
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
@@ -89,6 +105,8 @@ namespace PRN_Project.Models
     public class RoomHistoryViewModel
     {
         public List<RoomStatusLog> Logs { get; set; } = new List<RoomStatusLog>();
+        public string? SortBy { get; set; }
+        public string? SortDir { get; set; }
         public int CurrentPage { get; set; }
         public int TotalPages { get; set; }
         public int TotalItems { get; set; }

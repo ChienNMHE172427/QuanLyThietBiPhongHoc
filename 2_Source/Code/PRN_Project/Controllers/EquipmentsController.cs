@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using PRN_Project.Helpers;
 using PRN_Project.Hubs;
 using PRN_Project.Models;
 
@@ -92,8 +93,7 @@ namespace PRN_Project.Controllers
                 .OrderByDescending(e => e.IsActive)
                 .ThenBy(e =>
                     e.Status == "PendingRepair" ? 1 :
-                    e.Status == "UnderMaintenance" ? 2 :
-                    e.Status == "InUse" ? 3 : 4)
+                    e.Status == "InUse" ? 2 : 3)
                 .ThenBy(e => e.AssetCode)
                 .Select(e => new EquipmentListItemViewModel
                 {
@@ -149,7 +149,6 @@ namespace PRN_Project.Controllers
                 {
                     new() { Value = "InUse", Text = "Đang sử dụng" },
                     new() { Value = "PendingRepair", Text = "Chờ sửa chữa" },
-                    new() { Value = "UnderMaintenance", Text = "Đang bảo trì ngoài" },
                     new() { Value = "Inactive", Text = "Ngừng hoạt động" },
                     new() { Value = "All", Text = "Tất cả trạng thái" }
                 }
@@ -191,13 +190,57 @@ namespace PRN_Project.Controllers
             return View(equipment);
         }
 
+        // GET: Equipments/GetNextAssetCode?categoryId=1
+        [HttpGet]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> GetNextAssetCode(int categoryId)
+        {
+            var category = await _context.EquipmentCategories
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c => c.CategoryId == categoryId);
+
+            if (category == null || string.IsNullOrWhiteSpace(category.CategoryCode))
+            {
+                return Json(new { assetCode = string.Empty });
+            }
+
+            var prefix = category.CategoryCode + "-";
+            var existingCodes = await _context.Equipments
+                .AsNoTracking()
+                .Where(e => e.AssetCode.StartsWith(prefix))
+                .Select(e => e.AssetCode)
+                .ToListAsync();
+
+            var assetCode = CodeGeneratorHelper.BuildNextAssetCode(category.CategoryCode, existingCodes);
+            return Json(new { assetCode });
+        }
+
         // GET: Equipments/Create
         [HttpGet]
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> Create(int? categoryId, int? roomId)
         {
+            string? previewAssetCode = null;
+            if (categoryId.HasValue && categoryId.Value > 0)
+            {
+                var category = await _context.EquipmentCategories
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(c => c.CategoryId == categoryId.Value);
+                if (category != null && !string.IsNullOrWhiteSpace(category.CategoryCode))
+                {
+                    var prefix = category.CategoryCode + "-";
+                    var existingCodes = await _context.Equipments
+                        .AsNoTracking()
+                        .Where(e => e.AssetCode.StartsWith(prefix))
+                        .Select(e => e.AssetCode)
+                        .ToListAsync();
+                    previewAssetCode = CodeGeneratorHelper.BuildNextAssetCode(category.CategoryCode, existingCodes);
+                }
+            }
+
             var model = new EquipmentCreateViewModel
             {
+                AssetCode = previewAssetCode,
                 CategoryId = categoryId ?? 0,
                 CurrentRoomId = roomId,
                 Categories = await GetCategorySelectList(),
@@ -218,83 +261,136 @@ namespace PRN_Project.Controllers
                 return RedirectToAction("Login", "Auth");
             }
 
-            if (await _context.Equipments.AnyAsync(e => e.AssetCode == model.AssetCode))
+            ModelState.Remove(nameof(model.AssetCode));
+
+            var category = await _context.EquipmentCategories
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c => c.CategoryId == model.CategoryId);
+
+            if (category == null)
             {
-                ModelState.AddModelError(nameof(model.AssetCode), "Mã tài sản này đã tồn tại trong hệ thống.");
+                ModelState.AddModelError(nameof(model.CategoryId), "Loại thiết bị không tồn tại.");
             }
 
-            if (!ModelState.IsValid)
+            if (model.CurrentRoomId.HasValue)
+            {
+                var roomIsActive = await _context.Rooms
+                    .AnyAsync(r => r.RoomId == model.CurrentRoomId.Value && r.IsActive);
+                if (!roomIsActive)
+                {
+                    ModelState.AddModelError(nameof(model.CurrentRoomId), "Phòng học được chọn không tồn tại hoặc đang tạm ngưng hoạt động.");
+                }
+            }
+
+            if (!ModelState.IsValid || category == null)
             {
                 model.Categories = await GetCategorySelectList();
                 model.Rooms = await GetRoomSelectList();
                 return View(model);
             }
 
-            var equipment = new Equipment
-            {
-                AssetCode = model.AssetCode.Trim(),
-                EquipmentName = model.EquipmentName.Trim(),
-                CategoryId = model.CategoryId,
-                CurrentRoomId = model.CurrentRoomId,
-                SerialNumber = model.SerialNumber?.Trim(),
-                Manufacturer = model.Manufacturer?.Trim(),
-                Status = "InUse",
-                IsActive = true,
-                Notes = model.Notes?.Trim(),
-                CreatedBy = userId.Value,
-                CreatedAt = DateTime.Now
-            };
+            const int maxRetries = 3;
+            Equipment? createdEquipment = null;
 
-            await using var transaction = await _context.Database.BeginTransactionAsync();
-            try
+            for (int attempt = 1; attempt <= maxRetries; attempt++)
             {
-                _context.Equipments.Add(equipment);
-                await _context.SaveChangesAsync();
+                var prefix = category.CategoryCode + "-";
+                var existingCodes = await _context.Equipments
+                    .AsNoTracking()
+                    .Where(e => e.AssetCode.StartsWith(prefix))
+                    .Select(e => e.AssetCode)
+                    .ToListAsync();
 
-                if (equipment.CurrentRoomId.HasValue)
+                var generatedAssetCode = CodeGeneratorHelper.BuildNextAssetCode(category.CategoryCode, existingCodes);
+                var now = DateTime.Now;
+
+                var equipment = new Equipment
                 {
-                    var transfer = new TransferHistory
+                    AssetCode = generatedAssetCode,
+                    EquipmentName = model.EquipmentName.Trim(),
+                    CategoryId = model.CategoryId,
+                    CurrentRoomId = model.CurrentRoomId,
+                    SerialNumber = model.SerialNumber?.Trim(),
+                    Manufacturer = model.Manufacturer?.Trim(),
+                    Status = "InUse",
+                    IsActive = true,
+                    Notes = model.Notes?.Trim(),
+                    CreatedBy = userId.Value,
+                    CreatedAt = now
+                };
+
+                await using var transaction = await _context.Database.BeginTransactionAsync();
+                try
+                {
+                    _context.Equipments.Add(equipment);
+                    await _context.SaveChangesAsync();
+
+                    if (equipment.CurrentRoomId.HasValue)
+                    {
+                        var transfer = new TransferHistory
+                        {
+                            EquipmentId = equipment.EquipmentId,
+                            FromRoomId = null,
+                            ToRoomId = equipment.CurrentRoomId.Value,
+                            TransferredBy = userId.Value,
+                            TransferDate = now,
+                            Reason = "Khởi tạo thiết bị mới và bàn giao phòng học."
+                        };
+                        _context.TransferHistories.Add(transfer);
+                    }
+
+                    var statusLog = new EquipmentStatusLog
                     {
                         EquipmentId = equipment.EquipmentId,
-                        FromRoomId = null,
-                        ToRoomId = equipment.CurrentRoomId.Value,
-                        TransferredBy = userId.Value,
-                        TransferDate = DateTime.Now,
-                        Reason = "Khởi tạo thiết bị mới và bàn giao phòng học."
+                        ChangedBy = userId.Value,
+                        OldStatus = null,
+                        NewStatus = equipment.Status,
+                        FieldChanged = "Status",
+                        OldValue = null,
+                        NewValue = equipment.Status,
+                        ChangeReason = "Thêm mới thiết bị vào hệ thống.",
+                        ChangedAt = now
                     };
-                    _context.TransferHistories.Add(transfer);
+                    _context.EquipmentStatusLogs.Add(statusLog);
                     await _context.SaveChangesAsync();
+
+                    await transaction.CommitAsync();
+                    createdEquipment = equipment;
+                    break;
                 }
-
-                var statusLog = new EquipmentStatusLog
+                catch (DbUpdateException)
                 {
-                    EquipmentId = equipment.EquipmentId,
-                    ChangedBy = userId.Value,
-                    OldStatus = null,
-                    NewStatus = equipment.Status,
-                    FieldChanged = "Status",
-                    OldValue = null,
-                    NewValue = equipment.Status,
-                    ChangeReason = "Thêm mới thiết bị vào hệ thống.",
-                    ChangedAt = DateTime.Now
-                };
-                _context.EquipmentStatusLogs.Add(statusLog);
-                await _context.SaveChangesAsync();
+                    await transaction.RollbackAsync();
+                    _context.ChangeTracker.Clear();
 
-                await transaction.CommitAsync();
+                    if (attempt == maxRetries)
+                    {
+                        ModelState.AddModelError(string.Empty, "Không thể sinh mã tài sản duy nhất lúc này. Vui lòng thử lại.");
+                        model.Categories = await GetCategorySelectList();
+                        model.Rooms = await GetRoomSelectList();
+                        return View(model);
+                    }
+                }
+                catch (Exception)
+                {
+                    await transaction.RollbackAsync();
+                    ModelState.AddModelError(string.Empty, "Có lỗi xảy ra khi lưu dữ liệu. Vui lòng thử lại.");
+                    model.Categories = await GetCategorySelectList();
+                    model.Rooms = await GetRoomSelectList();
+                    return View(model);
+                }
             }
-            catch (Exception)
+
+            if (createdEquipment == null)
             {
-                await transaction.RollbackAsync();
-                ModelState.AddModelError(string.Empty, "Có lỗi xảy ra khi lưu dữ liệu. Vui lòng thử lại.");
                 model.Categories = await GetCategorySelectList();
                 model.Rooms = await GetRoomSelectList();
                 return View(model);
             }
 
             await NotifyDataChangedAsync();
-            TempData["SuccessMessage"] = $"Thêm mới thiết bị {equipment.AssetCode} thành công.";
-            return RedirectToAction(nameof(Index), new { expandCategoryId = equipment.CategoryId });
+            TempData["SuccessMessage"] = $"Thêm mới thiết bị {createdEquipment.AssetCode} thành công.";
+            return RedirectToAction(nameof(Index), new { expandCategoryId = createdEquipment.CategoryId });
         }
 
         // GET: Equipments/Edit/5
@@ -444,6 +540,16 @@ namespace PRN_Project.Controllers
                 _context.Update(equipment);
                 await _context.SaveChangesAsync();
             }
+            catch (DbUpdateConcurrencyException)
+            {
+                ModelState.AddModelError(string.Empty, "Dữ liệu thiết bị vừa được người khác cập nhật. Vui lòng tải lại trang và thử lại.");
+                return View(model);
+            }
+            catch (DbUpdateException)
+            {
+                ModelState.AddModelError(string.Empty, "Không thể cập nhật thiết bị do xung đột dữ liệu. Vui lòng kiểm tra lại.");
+                return View(model);
+            }
             catch (Exception)
             {
                 ModelState.AddModelError(string.Empty, "Có lỗi xảy ra khi cập nhật thiết bị. Vui lòng thử lại.");
@@ -570,6 +676,16 @@ namespace PRN_Project.Controllers
 
                 TempData["SuccessMessage"] = $"Đã ngừng hoạt động và đưa thiết bị {equipment.AssetCode} về kho.";
             }
+            catch (DbUpdateConcurrencyException)
+            {
+                await transaction.RollbackAsync();
+                TempData["ErrorMessage"] = "Thiết bị vừa được cập nhật bởi thao tác khác. Vui lòng tải lại trang và thử lại.";
+            }
+            catch (DbUpdateException)
+            {
+                await transaction.RollbackAsync();
+                TempData["ErrorMessage"] = "Không thể ngừng hoạt động thiết bị do xung đột dữ liệu. Vui lòng thử lại.";
+            }
             catch (Exception)
             {
                 await transaction.RollbackAsync();
@@ -627,10 +743,22 @@ namespace PRN_Project.Controllers
                 ChangedAt = now
             });
 
-            await _context.SaveChangesAsync();
-            await NotifyDataChangedAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+                await NotifyDataChangedAsync();
 
-            TempData["SuccessMessage"] = $"Đã kích hoạt lại thiết bị {equipment.AssetCode} (đang lưu kho).";
+                TempData["SuccessMessage"] = $"Đã kích hoạt lại thiết bị {equipment.AssetCode} (đang lưu kho).";
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                TempData["ErrorMessage"] = "Thiết bị vừa được cập nhật bởi thao tác khác. Vui lòng tải lại trang và thử lại.";
+            }
+            catch (DbUpdateException)
+            {
+                TempData["ErrorMessage"] = "Có lỗi xảy ra khi kích hoạt lại thiết bị. Vui lòng thử lại.";
+            }
+
             return RedirectToAction(nameof(Index), new { expandCategoryId = equipment.CategoryId });
         }
 
@@ -782,6 +910,20 @@ namespace PRN_Project.Controllers
                     await _context.SaveChangesAsync();
                     await transaction.CommitAsync();
                 }
+                catch (DbUpdateConcurrencyException)
+                {
+                    await transaction.RollbackAsync();
+                    ModelState.AddModelError(string.Empty, "Dữ liệu thiết bị vừa thay đổi bởi thao tác khác. Vui lòng tải lại trang và thử lại.");
+                    model.Rooms = await GetTransferTargetRooms(model.CurrentRoomId);
+                    return View(model);
+                }
+                catch (DbUpdateException)
+                {
+                    await transaction.RollbackAsync();
+                    ModelState.AddModelError(string.Empty, "Không thể điều chuyển thiết bị do xung đột dữ liệu. Vui lòng kiểm tra lại.");
+                    model.Rooms = await GetTransferTargetRooms(model.CurrentRoomId);
+                    return View(model);
+                }
                 catch (Exception)
                 {
                     await transaction.RollbackAsync();
@@ -790,6 +932,7 @@ namespace PRN_Project.Controllers
                     return View(model);
                 }
 
+                await NotifyDataChangedAsync();
                 TempData["SuccessMessage"] = $"Đã điều chuyển thiết bị {equipment.AssetCode} thành công.";
                 return RedirectToAction(nameof(Index), new { expandCategoryId = equipment.CategoryId });
             }
@@ -843,6 +986,20 @@ namespace PRN_Project.Controllers
 
                 await _context.SaveChangesAsync();
                 await techTransaction.CommitAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                await techTransaction.RollbackAsync();
+                ModelState.AddModelError(string.Empty, "Dữ liệu thiết bị vừa thay đổi bởi thao tác khác. Vui lòng tải lại trang và thử lại.");
+                model.Rooms = await GetTransferTargetRooms(model.CurrentRoomId);
+                return View(model);
+            }
+            catch (DbUpdateException)
+            {
+                await techTransaction.RollbackAsync();
+                ModelState.AddModelError(string.Empty, "Thiết bị này vừa có yêu cầu luân chuyển chờ duyệt hoặc dữ liệu không hợp lệ.");
+                model.Rooms = await GetTransferTargetRooms(model.CurrentRoomId);
+                return View(model);
             }
             catch (Exception)
             {
@@ -974,6 +1131,16 @@ namespace PRN_Project.Controllers
 
                     TempData["SuccessMessage"] = "Đã duyệt yêu cầu luân chuyển thành công.";
                 }
+                catch (DbUpdateConcurrencyException)
+                {
+                    await transaction.RollbackAsync();
+                    TempData["ErrorMessage"] = "Yêu cầu hoặc thiết bị vừa bị cập nhật bởi thao tác khác. Vui lòng tải lại trang.";
+                }
+                catch (DbUpdateException)
+                {
+                    await transaction.RollbackAsync();
+                    TempData["ErrorMessage"] = "Không thể duyệt yêu cầu luân chuyển do xung đột dữ liệu. Vui lòng kiểm tra lại.";
+                }
                 catch (Exception)
                 {
                     await transaction.RollbackAsync();
@@ -999,9 +1166,20 @@ namespace PRN_Project.Controllers
                     RelatedEntityId = request.RequestId
                 });
 
-                await _context.SaveChangesAsync();
-                await NotifyDataChangedAsync();
-                TempData["ErrorMessage"] = "Đã từ chối yêu cầu luân chuyển.";
+                try
+                {
+                    await _context.SaveChangesAsync();
+                    await NotifyDataChangedAsync();
+                    TempData["ErrorMessage"] = "Đã từ chối yêu cầu luân chuyển.";
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    TempData["ErrorMessage"] = "Yêu cầu luân chuyển vừa được xử lý bởi thao tác khác. Vui lòng tải lại trang.";
+                }
+                catch (DbUpdateException)
+                {
+                    TempData["ErrorMessage"] = "Có lỗi xảy ra khi từ chối yêu cầu luân chuyển.";
+                }
             }
 
             return RedirectToAction(nameof(TransferRequests));
@@ -1032,8 +1210,7 @@ namespace PRN_Project.Controllers
             return new List<SelectListItem>
             {
                 new() { Value = "InUse", Text = "Đang sử dụng" },
-                new() { Value = "PendingRepair", Text = "Chờ sửa chữa" },
-                new() { Value = "UnderMaintenance", Text = "Đang bảo trì ngoài" }
+                new() { Value = "PendingRepair", Text = "Chờ sửa chữa" }
             };
         }
 
