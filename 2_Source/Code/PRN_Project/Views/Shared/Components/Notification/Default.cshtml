@@ -39,8 +39,10 @@
                     
                     if (item.Type.Contains("Incident")) iconClass = "bx-error-circle text-danger";
                     if (item.Type.Contains("Transfer")) iconClass = "bx-transfer text-info";
+                    if (item.Type.Contains("EquipmentRequest")) iconClass = "bx-package text-primary";
                     if (item.Type.Contains("Disposal")) iconClass = "bx-trash text-warning";
-                    if (item.Type.Contains("Resolved") || item.Type.Contains("Approved")) iconClass = "bx-check-circle text-success";
+                    if (item.Type.Contains("Resolved") || item.Type.Contains("Approved") || item.Type.Contains("Completed")) iconClass = "bx-check-circle text-success";
+                    if (item.Type.Contains("Rejected")) iconClass = "bx-x-circle text-danger";
 
                     <a asp-controller="Notifications" asp-action="Read" asp-route-id="@item.NotificationId" class="list-group-item list-group-item-action @bgClass py-3 border-bottom">
                         <div class="d-flex align-items-start gap-3">

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.EntityFrameworkCore;
 using PRN_Project.Helpers;
 
 namespace PRN_Project.Models
@@ -9,7 +10,10 @@ namespace PRN_Project.Models
     {
         public static void Seed(AppDbContext context)
         {
-            context.Database.EnsureCreated();
+            if (!context.Database.IsRelational())
+            {
+                context.Database.EnsureCreated();
+            }
 
             SeedUsers(context);
             SeedRoomsAndCategories(context);
@@ -141,6 +145,22 @@ namespace PRN_Project.Models
         {
             var now = DateTime.Now;
             var today = DateOnly.FromDateTime(DateTime.Today);
+
+            // Dọn dữ liệu EquipmentRequests legacy có Status = "InProgress" về "Pending"
+            var legacyInProgressRequests = context.EquipmentRequests
+                .Where(r => r.Status == "InProgress")
+                .ToList();
+            if (legacyInProgressRequests.Any())
+            {
+                foreach (var req in legacyInProgressRequests)
+                {
+                    req.Status = "Pending";
+                    req.AssignedTo = null;
+                    req.ApprovedBy = null;
+                    req.DecidedAt = null;
+                }
+                context.SaveChanges();
+            }
 
             var admin = context.Users.FirstOrDefault(u => u.UserCode == "ADMIN001");
             var tech1 = context.Users.FirstOrDefault(u => u.UserCode == "TECH001");
@@ -534,6 +554,66 @@ namespace PRN_Project.Models
                     context.Notifications.AddRange(notifications);
                     context.SaveChanges();
                 }
+            }
+
+            // 7. EquipmentRequests mẫu cho luồng Mô hình A
+            if (!context.EquipmentRequests.Any())
+            {
+                var projectorCat = context.EquipmentCategories.First(c => c.CategoryName == "Máy chiếu");
+                var audioCat = context.EquipmentCategories.First(c => c.CategoryName == "Âm thanh");
+                var pcCat = context.EquipmentCategories.First(c => c.CategoryName == "Máy tính");
+
+                context.EquipmentRequests.AddRange(
+                    new EquipmentRequest
+                    {
+                        RoomId = roomGa101.RoomId,
+                        CategoryId = projectorCat.CategoryId,
+                        RequestedBy = lec1.UserId,
+                        Quantity = 1,
+                        Reason = "Hội trường GA101 hiện chưa có máy chiếu cố định, cần bổ sung 1 máy chiếu để giảng dạy và tổ chức hội thảo.",
+                        Status = "Pending",
+                        RequestedAt = now.AddHours(-1)
+                    },
+                    new EquipmentRequest
+                    {
+                        RoomId = roomAl101.RoomId,
+                        CategoryId = audioCat.CategoryId,
+                        RequestedBy = lec1.UserId,
+                        Quantity = 1,
+                        Reason = "Cần bổ sung 1 micro không dây dự phòng cho lớp học đông sinh viên.",
+                        Status = "Pending",
+                        RequestedAt = now.AddHours(-6)
+                    },
+                    new EquipmentRequest
+                    {
+                        RoomId = roomBe301.RoomId,
+                        CategoryId = pcCat.CategoryId,
+                        RequestedBy = lec2.UserId,
+                        ApprovedBy = admin.UserId,
+                        Quantity = 1,
+                        Reason = "Cần bổ sung thêm máy tính thực hành cho bàn giảng viên.",
+                        Status = "Completed",
+                        RequestedAt = now.AddDays(-5),
+                        DecidedAt = now.AddDays(-4),
+                        CompletedAt = now.AddDays(-3),
+                        AdminNote = "Đồng ý cấp phát trực tiếp từ kho.",
+                        HandoverNote = "Đã cấp phát trực tiếp từ kho và lắp đặt hoàn chỉnh tại phòng BE301."
+                    },
+                    new EquipmentRequest
+                    {
+                        RoomId = roomAl202.RoomId,
+                        CategoryId = projectorCat.CategoryId,
+                        RequestedBy = lec1.UserId,
+                        ApprovedBy = admin.UserId,
+                        Quantity = 2,
+                        Reason = "Đề xuất lắp thêm 2 máy chiếu phụ hai bên phòng.",
+                        Status = "Rejected",
+                        RequestedAt = now.AddDays(-7),
+                        DecidedAt = now.AddDays(-6),
+                        AdminNote = "Phòng AL202 đã có máy chiếu chính, hiện kho không đủ số lượng để lắp thêm 2 máy phụ."
+                    }
+                );
+                context.SaveChanges();
             }
         }
 

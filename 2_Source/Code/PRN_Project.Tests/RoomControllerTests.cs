@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
@@ -6,6 +7,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Moq;
 using PRN_Project.Controllers;
 using PRN_Project.Models;
@@ -19,6 +21,7 @@ namespace PRN_Project.Tests
         {
             var options = new DbContextOptionsBuilder<AppDbContext>()
                 .UseInMemoryDatabase(databaseName: System.Guid.NewGuid().ToString())
+                .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
                 .Options;
 
             var context = new AppDbContext(options);
@@ -264,6 +267,112 @@ namespace PRN_Project.Tests
             
             var roomInDb = context.Rooms.Find(2);
             Assert.False(roomInDb.IsActive);
+        }
+
+        [Fact]
+        public async Task Equipments_ExcludesStorageEquipmentsWithPendingOrInProgressIncidents()
+        {
+            var context = GetInMemoryDbContext();
+            var now = DateTime.Now;
+            context.EquipmentCategories.Add(new EquipmentCategory { CategoryId = 1, CategoryName = "Máy chiếu", CreatedAt = now });
+            context.Equipments.AddRange(
+                new Equipment { EquipmentId = 10, AssetCode = "STO-OK", EquipmentName = "OK", CategoryId = 1, CurrentRoomId = null, Status = "InUse", IsActive = true, CreatedBy = 1, CreatedAt = now },
+                new Equipment { EquipmentId = 11, AssetCode = "STO-PENDING", EquipmentName = "PendingInc", CategoryId = 1, CurrentRoomId = null, Status = "InUse", IsActive = true, CreatedBy = 1, CreatedAt = now },
+                new Equipment { EquipmentId = 12, AssetCode = "STO-INPROG", EquipmentName = "InProgInc", CategoryId = 1, CurrentRoomId = null, Status = "InUse", IsActive = true, CreatedBy = 1, CreatedAt = now },
+                new Equipment { EquipmentId = 13, AssetCode = "STO-RESOLVED", EquipmentName = "ResolvedInc", CategoryId = 1, CurrentRoomId = null, Status = "InUse", IsActive = true, CreatedBy = 1, CreatedAt = now }
+            );
+            context.IncidentReports.AddRange(
+                new IncidentReport { IncidentId = 1, EquipmentId = 11, RoomId = 1, ReportedBy = 1, Description = "Pending", Status = "Pending", ReportedAt = now },
+                new IncidentReport { IncidentId = 2, EquipmentId = 12, RoomId = 1, ReportedBy = 1, Description = "InProgress", Status = "InProgress", ReportedAt = now },
+                new IncidentReport { IncidentId = 3, EquipmentId = 13, RoomId = 1, ReportedBy = 1, Description = "Resolved", Status = "Resolved", ReportedAt = now }
+            );
+            context.SaveChanges();
+
+            var controller = CreateController(context);
+            var result = await controller.Equipments(1);
+
+            var viewResult = Assert.IsType<ViewResult>(result);
+            var model = Assert.IsType<RoomEquipmentsViewModel>(viewResult.Model);
+            var availableIds = model.AvailableStorageEquipments.Select(e => e.EquipmentId).OrderBy(id => id).ToArray();
+            Assert.Equal(new[] { 10, 13 }, availableIds);
+        }
+
+        [Theory]
+        [InlineData("Pending")]
+        [InlineData("InProgress")]
+        public async Task AssignEquipmentsFromStorage_BlocksEquipmentWithPendingOrInProgressIncident(string incidentStatus)
+        {
+            var context = GetInMemoryDbContext();
+            var now = DateTime.Now;
+            context.EquipmentCategories.Add(new EquipmentCategory { CategoryId = 1, CategoryName = "Máy chiếu", CreatedAt = now });
+            context.Equipments.Add(new Equipment
+            {
+                EquipmentId = 20,
+                AssetCode = "STO-INC",
+                EquipmentName = "Faulty",
+                CategoryId = 1,
+                CurrentRoomId = null,
+                Status = "InUse",
+                IsActive = true,
+                CreatedBy = 1,
+                CreatedAt = now
+            });
+            context.IncidentReports.Add(new IncidentReport
+            {
+                IncidentId = 10,
+                EquipmentId = 20,
+                RoomId = 1,
+                ReportedBy = 1,
+                Description = "Broken",
+                Status = incidentStatus,
+                ReportedAt = now
+            });
+            context.SaveChanges();
+
+            var controller = CreateController(context);
+            var result = await controller.AssignEquipmentsFromStorage(1, new List<int> { 20 }, "Test assign");
+
+            var redirect = Assert.IsType<RedirectToActionResult>(result);
+            Assert.Equal("Equipments", redirect.ActionName);
+            Assert.Equal("Các thiết bị được chọn không còn khả dụng trong kho.", controller.TempData["ErrorMessage"]);
+
+            var eq = context.Equipments.Find(20);
+            Assert.Null(eq!.CurrentRoomId);
+            Assert.Empty(context.TransferHistories.ToList());
+        }
+
+        [Fact]
+        public async Task AssignEquipmentsFromStorage_ValidEquipment_AssignsToRoomAndCreatesHistory()
+        {
+            var context = GetInMemoryDbContext();
+            var now = DateTime.Now;
+            context.EquipmentCategories.Add(new EquipmentCategory { CategoryId = 1, CategoryName = "Máy chiếu", CreatedAt = now });
+            context.Equipments.Add(new Equipment
+            {
+                EquipmentId = 21,
+                AssetCode = "STO-GOOD",
+                EquipmentName = "Good",
+                CategoryId = 1,
+                CurrentRoomId = null,
+                Status = "InUse",
+                IsActive = true,
+                CreatedBy = 1,
+                CreatedAt = now
+            });
+            context.SaveChanges();
+
+            var controller = CreateController(context);
+            var result = await controller.AssignEquipmentsFromStorage(1, new List<int> { 21 }, "Cấp phát từ kho");
+
+            var redirect = Assert.IsType<RedirectToActionResult>(result);
+            Assert.Equal("Equipments", redirect.ActionName);
+            Assert.NotNull(controller.TempData["SuccessMessage"]);
+
+            var eq = context.Equipments.Find(21);
+            Assert.Equal(1, eq!.CurrentRoomId);
+            var history = Assert.Single(context.TransferHistories.ToList());
+            Assert.Null(history.FromRoomId);
+            Assert.Equal(1, history.ToRoomId);
         }
     }
 }

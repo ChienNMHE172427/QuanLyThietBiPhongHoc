@@ -4,64 +4,124 @@
     ViewData["Title"] = "Báo cáo sự cố";
 }
 
-<div class="row g-4">
-    <div class="col-12">
-        <div class="card-premium">
-            @if (TempData["ErrorMessage"] != null)
-            {
-                <div class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
-                    <span>@TempData["ErrorMessage"]</span>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            }
+<div class="container-fluid py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="mb-1 text-primary fw-bold">Lịch sử báo cáo sự cố</h2>
+            <p class="text-muted mb-0">Theo dõi các thiết bị bạn đã báo hỏng, đọc ghi chú xử lý hoặc sửa/hoàn tác trong 5 phút.</p>
+        </div>
+        <a asp-controller="LecturerRooms" asp-action="Index" class="btn btn-outline-primary shadow-sm">
+            <i class='bx bx-door-open me-1'></i> Quay lại Phòng của tôi
+        </a>
+    </div>
 
-            <div class="mb-4">
-                <h5 class="fw-bold mb-1">Lịch sử báo cáo sự cố</h5>
-                <p class="text-secondary mb-0">Theo dõi các thiết bị bạn đã báo hỏng và trạng thái xử lý hiện tại.</p>
-            </div>
-
-            @if (!Model.Incidents.Any())
-            {
-                <div class="alert alert-secondary mb-0">
-                    Bạn chưa có báo cáo sự cố nào.
+    <!-- Filter Card -->
+    <div class="card border-0 shadow-sm mb-4 bg-white rounded-3">
+        <div class="card-body p-4">
+            <form method="get" id="incidentFilterForm" class="row g-3 align-items-end">
+                <div class="col-md-5">
+                    <label for="SearchInput" class="form-label fw-semibold text-muted">Tìm kiếm</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light border-end-0"><i class='bx bx-search text-muted'></i></span>
+                        <input type="text" id="SearchInput" name="search" value="@Model.Search"
+                               class="form-control bg-light border-start-0" placeholder="Tìm theo mã tài sản, tên thiết bị, mô tả..." />
+                    </div>
                 </div>
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table align-middle mb-0">
-                        <thead>
-                            <tr>
-                                <th>Mã tài sản</th>
-                                <th>Thiết bị</th>
-                                <th>Phòng</th>
-                                <th>Mô tả</th>
-                                <th>Trạng thái</th>
-                                <th>Ngày gửi</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var incident in Model.Incidents)
-                            {
-                                <tr>
-                                    <td class="fw-semibold">@incident.AssetCode</td>
-                                    <td>@incident.EquipmentName</td>
-                                    <td>@incident.RoomDisplayName</td>
-                                    <td style="max-width: 360px;">
-                                        <span class="d-inline-block text-truncate" style="max-width: 100%;" title="@incident.Description">
-                                            @incident.Description
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <span class="badge @incident.StatusBadgeClass">@incident.StatusText</span>
-                                    </td>
-                                    <td>@incident.ReportedAt.ToString("dd/MM/yyyy HH:mm")</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
+                <div class="col-md-3">
+                    <label for="RoomSelect" class="form-label fw-semibold text-muted">Phòng học</label>
+                    <select id="RoomSelect" name="roomId" class="form-select bg-light" onchange="this.form.submit()">
+                        <option value="">-- Tất cả phòng --</option>
+                        @foreach (var room in Model.Rooms)
+                        {
+                            <option value="@room.Value" selected="@(Model.RoomId?.ToString() == room.Value ? "selected" : null)">@room.Text</option>
+                        }
+                    </select>
                 </div>
-            }
+                <div class="col-md-3">
+                    <label for="StatusSelect" class="form-label fw-semibold text-muted">Trạng thái</label>
+                    <select id="StatusSelect" name="status" class="form-select bg-light" onchange="this.form.submit()">
+                        <option value="">-- Tất cả trạng thái --</option>
+                        @foreach (var status in Model.Statuses)
+                        {
+                            <option value="@status.Value" selected="@(Model.Status == status.Value ? "selected" : null)">@status.Text</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-1">
+                    <a asp-action="Index" class="btn btn-outline-secondary w-100" title="Đặt lại bộ lọc">
+                        <i class='bx bx-reset'></i>
+                    </a>
+                </div>
+            </form>
         </div>
     </div>
+
+    <!-- Table Card -->
+    <div class="card border-0 shadow-sm bg-white rounded-3 overflow-hidden">
+        @if (!Model.Incidents.Any())
+        {
+            <div class="card-body text-center text-muted py-5">
+                <i class='bx bx-info-circle fs-1 d-block mb-2'></i>
+                Không có báo cáo sự cố nào khớp với điều kiện lọc.
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light text-muted uppercase fs-7">
+                        <tr>
+                            <th class="ps-4">Mã tài sản</th>
+                            <th>Thiết bị</th>
+                            <th>Phòng</th>
+                            <th>Mô tả</th>
+                            <th>Trạng thái</th>
+                            <th>Ngày gửi</th>
+                            <th class="pe-4 text-end">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var incident in Model.Incidents)
+                        {
+                            <tr>
+                                <td class="ps-4 fw-bold">@incident.AssetCode</td>
+                                <td>@incident.EquipmentName</td>
+                                <td><span class="text-muted"><i class='bx bx-door-open me-1'></i>@incident.RoomDisplayName</span></td>
+                                <td style="max-width: 320px;">
+                                    <span class="d-inline-block text-truncate" style="max-width: 100%;" title="@incident.Description">
+                                        @incident.Description
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge @incident.StatusBadgeClass px-2.5 py-1.5">@incident.StatusText</span>
+                                </td>
+                                <td class="text-nowrap">@incident.ReportedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td class="pe-4 text-end">
+                                    <a asp-action="Details" asp-route-id="@incident.IncidentId" class="btn btn-sm btn-outline-primary">
+                                        <i class='bx bx-detail me-1'></i> Chi tiết
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
 </div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const searchInput = document.getElementById('SearchInput');
+            const form = document.getElementById('incidentFilterForm');
+            let timer;
+            if (searchInput && form) {
+                searchInput.addEventListener('input', function () {
+                    clearTimeout(timer);
+                    timer = setTimeout(() => form.submit(), 450);
+                });
+            }
+        })();
+    </script>
+}

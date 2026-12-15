@@ -56,6 +56,12 @@ namespace PRN_Project.Controllers
                         
                     case "TransferRequest":
                         return RedirectToAction("TransferRequests", "Equipments");
+
+                    case "EquipmentRequest":
+                        return RedirectToAction("Index", "EquipmentRequests");
+
+                    case "LecturerRoom":
+                        return RedirectToAction("Index", "LecturerRooms", new { roomId = notification.RelatedEntityId.Value });
                 }
             }
 

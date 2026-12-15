@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using PRN_Project.Models;
 
@@ -21,7 +22,7 @@ namespace PRN_Project.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(string? search, int? roomId, string? status)
         {
             var userId = GetCurrentUserId();
             if (userId == null)
@@ -29,11 +30,53 @@ namespace PRN_Project.Controllers
                 return RedirectToAction("Login", "Auth");
             }
 
+            var query = _context.IncidentReports
+                .AsNoTracking()
+                .Where(incident => incident.ReportedBy == userId.Value)
+                .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var cleanSearch = search.Trim();
+                query = query.Where(i =>
+                    i.Equipment.AssetCode.Contains(cleanSearch) ||
+                    i.Equipment.EquipmentName.Contains(cleanSearch) ||
+                    i.Description.Contains(cleanSearch));
+            }
+
+            if (roomId.HasValue)
+            {
+                query = query.Where(i => i.RoomId == roomId.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                query = query.Where(i => i.Status == status);
+            }
+
             var model = new LecturerIncidentHistoryViewModel
             {
-                Incidents = await _context.IncidentReports
+                Search = search,
+                RoomId = roomId,
+                Status = status,
+                Rooms = await _context.Rooms
                     .AsNoTracking()
-                    .Where(incident => incident.ReportedBy == userId.Value)
+                    .Where(r => r.IsActive && r.LecturerRooms.Any(lr => lr.UserId == userId.Value))
+                    .OrderBy(r => r.RoomCode)
+                    .Select(r => new SelectListItem
+                    {
+                        Value = r.RoomId.ToString(),
+                        Text = string.IsNullOrEmpty(r.Location) ? r.RoomCode : $"{r.RoomCode} - {r.Location}"
+                    })
+                    .ToListAsync(),
+                Statuses = new List<SelectListItem>
+                {
+                    new() { Value = "Pending", Text = "Đang chờ xử lý" },
+                    new() { Value = "InProgress", Text = "Đang xử lý" },
+                    new() { Value = "Resolved", Text = "Đã xử lý" },
+                    new() { Value = "Cancelled", Text = "Đã hủy" }
+                },
+                Incidents = await query
                     .OrderByDescending(incident => incident.ReportedAt)
                     .Select(incident => new LecturerIncidentHistoryItemViewModel
                     {

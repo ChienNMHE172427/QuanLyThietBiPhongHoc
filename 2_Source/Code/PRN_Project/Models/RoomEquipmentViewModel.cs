@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using Microsoft.AspNetCore.Mvc.Rendering;
+
 namespace PRN_Project.Models;
 
 public class RoomEquipmentViewModel
@@ -6,9 +9,15 @@ public class RoomEquipmentViewModel
 
     public string? SelectedRoomName { get; set; }
 
+    public RoomOptionViewModel? SelectedRoom { get; set; }
+
+    public int PendingEquipmentRequestCount { get; set; }
+
     public List<RoomOptionViewModel> ActiveRooms { get; set; } = new();
 
     public List<RoomEquipmentItemViewModel> Equipments { get; set; } = new();
+
+    public List<SelectListItem> Categories { get; set; } = new();
 }
 
 public class RoomOptionViewModel
@@ -19,8 +28,18 @@ public class RoomOptionViewModel
 
     public string RoomName { get; set; } = null!;
 
-    public string DisplayName => string.Equals(RoomCode, RoomName, System.StringComparison.OrdinalIgnoreCase) 
-        ? RoomCode 
+    public string? Location { get; set; }
+
+    public string? RoomType { get; set; }
+
+    public int? Capacity { get; set; }
+
+    public int EquipmentCount { get; set; }
+
+    public int BrokenEquipmentCount { get; set; }
+
+    public string DisplayName => string.Equals(RoomCode, RoomName, System.StringComparison.OrdinalIgnoreCase)
+        ? RoomCode
         : $"{RoomCode} - {RoomName}";
 }
 

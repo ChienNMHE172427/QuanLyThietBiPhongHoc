@@ -21,6 +21,8 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<EquipmentCategory> EquipmentCategories { get; set; }
 
+    public virtual DbSet<EquipmentRequest> EquipmentRequests { get; set; }
+
     public virtual DbSet<EquipmentStatusLog> EquipmentStatusLogs { get; set; }
 
     public virtual DbSet<IncidentReport> IncidentReports { get; set; }
@@ -198,6 +200,54 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.CreatedAt)
                 .HasPrecision(0)
                 .HasDefaultValueSql("(getdate())");
+        });
+
+        modelBuilder.Entity<EquipmentRequest>(entity =>
+        {
+            entity.HasKey(e => e.RequestId);
+
+            entity.HasIndex(e => new { e.Status, e.RequestedAt }, "IX_EquipReq_Status").IsDescending(false, true);
+            entity.HasIndex(e => new { e.RoomId, e.Status }, "IX_EquipReq_Room");
+            entity.HasIndex(e => new { e.RequestedBy, e.RequestedAt }, "IX_EquipReq_RequestedBy").IsDescending(false, true);
+            entity.HasIndex(e => new { e.AssignedTo, e.Status }, "IX_EquipReq_AssignedTo");
+
+            entity.Property(e => e.RequestId).HasColumnName("RequestID");
+            entity.Property(e => e.RoomId).HasColumnName("RoomID");
+            entity.Property(e => e.CategoryId).HasColumnName("CategoryID");
+            entity.Property(e => e.Quantity).HasDefaultValue(1);
+            entity.Property(e => e.Status)
+                .HasMaxLength(30)
+                .HasDefaultValue("Pending");
+            entity.Property(e => e.RequestedAt)
+                .HasPrecision(0)
+                .HasDefaultValueSql("(getdate())");
+            entity.Property(e => e.DecidedAt).HasPrecision(0);
+            entity.Property(e => e.CompletedAt).HasPrecision(0);
+            entity.Property(e => e.AdminNote).HasMaxLength(500);
+            entity.Property(e => e.HandoverNote).HasMaxLength(500);
+
+            entity.HasOne(d => d.Room).WithMany()
+                .HasForeignKey(d => d.RoomId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_EquipReq_Room");
+
+            entity.HasOne(d => d.Category).WithMany()
+                .HasForeignKey(d => d.CategoryId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_EquipReq_Category");
+
+            entity.HasOne(d => d.RequestedByNavigation).WithMany()
+                .HasForeignKey(d => d.RequestedBy)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_EquipReq_RequestedBy");
+
+            entity.HasOne(d => d.ApprovedByNavigation).WithMany()
+                .HasForeignKey(d => d.ApprovedBy)
+                .HasConstraintName("FK_EquipReq_ApprovedBy");
+
+            entity.HasOne(d => d.AssignedToNavigation).WithMany()
+                .HasForeignKey(d => d.AssignedTo)
+                .HasConstraintName("FK_EquipReq_AssignedTo");
         });
 
         modelBuilder.Entity<EquipmentStatusLog>(entity =>
