@@ -83,6 +83,7 @@ namespace PRN_Project.Models
     {
         public Room Room { get; set; } = null!;
         public List<Equipment> Equipments { get; set; } = new List<Equipment>();
+        public List<Equipment> AvailableStorageEquipments { get; set; } = new List<Equipment>();
     }
 
     public class RoomHistoryViewModel

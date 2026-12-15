@@ -5,14 +5,28 @@
 }
 
 <div class="container-fluid mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <div>
             <h2 class="h3 text-gray-800 mb-1"><i class='bx bx-door-open'></i> Danh sách thiết bị</h2>
-            <p class="text-muted mb-0">Phòng: <strong>@Model.Room.RoomCode</strong> - @Model.Room.Location</p>
+            <p class="text-muted mb-0">
+                Phòng: <strong>@Model.Room.RoomCode</strong> - @Model.Room.Location
+                @if (!Model.Room.IsActive)
+                {
+                    <span class="badge bg-danger ms-2">Đang tạm ngưng</span>
+                }
+            </p>
         </div>
-        <a asp-action="Index" class="btn btn-outline-secondary shadow-sm">
-            <i class='bx bx-arrow-back'></i> Quay lại
-        </a>
+        <div class="d-flex gap-2">
+            @if (User.IsInRole("Admin") && Model.Room.IsActive)
+            {
+                <button type="button" class="btn btn-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#assignStorageModal">
+                    <i class='bx bx-plus-circle me-1'></i> Thêm thiết bị
+                </button>
+            }
+            <a asp-action="Index" class="btn btn-outline-secondary shadow-sm">
+                <i class='bx bx-arrow-back'></i> Quay lại
+            </a>
+        </div>
     </div>
 
     <div class="card shadow border-0 rounded-4">
@@ -21,7 +35,7 @@
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light">
                         <tr>
-                            <th>Mã tài sản</th>
+                            <th class="ps-4">Mã tài sản</th>
                             <th>Tên thiết bị</th>
                             <th>Danh mục</th>
                             <th>Tình trạng</th>
@@ -41,21 +55,45 @@
                         @foreach (var item in Model.Equipments)
                         {
                             <tr>
-                                <td class="fw-bold">@item.AssetCode</td>
+                                <td class="ps-4 fw-bold">
+                                    <a asp-controller="Equipments" asp-action="Details" asp-route-id="@item.EquipmentId" class="text-decoration-none">
+                                        @item.AssetCode
+                                    </a>
+                                </td>
                                 <td class="fw-medium text-dark">@item.EquipmentName</td>
                                 <td>@item.Category.CategoryName</td>
                                 <td>
-                                    @if (item.Status == "Hoạt động tốt")
+                                    @if (!item.IsActive)
                                     {
-                                        <span class="badge bg-success-subtle text-success border border-success-subtle"><i class='bx bx-check-circle'></i> @item.Status</span>
-                                    }
-                                    else if (item.Status == "Đang báo hỏng" || item.Status == "Cần bảo trì")
-                                    {
-                                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle"><i class='bx bx-error'></i> @item.Status</span>
+                                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2.5 py-1.5">
+                                            <i class='bx bx-power-off me-1'></i> Ngừng hoạt động
+                                        </span>
                                     }
                                     else
                                     {
-                                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle"><i class='bx bx-info-circle'></i> @item.Status</span>
+                                        @switch (item.Status)
+                                        {
+                                            case "InUse":
+                                                <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5">
+                                                    <i class='bx bx-check-circle me-1'></i> Đang sử dụng
+                                                </span>
+                                                break;
+                                            case "PendingRepair":
+                                                <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-2.5 py-1.5">
+                                                    <i class='bx bx-error-circle me-1'></i> Chờ sửa chữa
+                                                </span>
+                                                break;
+                                            case "UnderMaintenance":
+                                                <span class="badge bg-info-subtle text-info border border-info-subtle px-2.5 py-1.5">
+                                                    <i class='bx bx-wrench me-1'></i> Đang bảo trì
+                                                </span>
+                                                break;
+                                            default:
+                                                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2.5 py-1.5">
+                                                    <i class='bx bx-info-circle me-1'></i> @item.Status
+                                                </span>
+                                                break;
+                                        }
                                     }
                                 </td>
                                 <td>@(item.UpdatedAt?.ToString("dd/MM/yyyy") ?? item.CreatedAt.ToString("dd/MM/yyyy"))</td>
@@ -67,3 +105,142 @@
         </div>
     </div>
 </div>
+
+@if (User.IsInRole("Admin") && Model.Room.IsActive)
+{
+    <!-- Dialog chọn thiết bị từ Kho -->
+    <div class="modal fade" id="assignStorageModal" tabindex="-1" aria-labelledby="assignStorageModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <form asp-action="AssignEquipmentsFromStorage" method="post" id="assignStorageForm">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="roomId" value="@Model.Room.RoomId" />
+
+                    <div class="modal-header bg-primary text-white">
+                        <h5 class="modal-title fw-bold" id="assignStorageModalLabel">
+                            <i class='bx bx-archive-in me-1'></i> Thêm thiết bị từ Kho vào phòng @Model.Room.RoomCode
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+
+                    <div class="modal-body">
+                        @if (!Model.AvailableStorageEquipments.Any())
+                        {
+                            <div class="text-center py-5 text-muted">
+                                <i class='bx bx-box fs-1 d-block mb-2'></i>
+                                Hiện không có thiết bị nào đang nằm trong kho ở trạng thái hoạt động để thêm vào phòng.
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="mb-3">
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light"><i class='bx bx-search'></i></span>
+                                    <input type="text" id="storageSearchInput" class="form-control" placeholder="Tìm nhanh theo mã tài sản, tên thiết bị hoặc danh mục..." autocomplete="off" />
+                                </div>
+                                <small class="text-muted d-block mt-1">
+                                    Chỉ hiển thị thiết bị đang nằm trong <strong>Kho</strong> và ở trạng thái <strong>Đang hoạt động (dùng được)</strong>.
+                                </small>
+                            </div>
+
+                            <div class="table-responsive border rounded-3 mb-3" style="max-height: 320px; overflow-y: auto;">
+                                <table class="table table-hover align-middle mb-0" id="storageEquipmentsTable">
+                                    <thead class="table-light sticky-top">
+                                        <tr>
+                                            <th style="width: 45px;" class="text-center">
+                                                <input type="checkbox" class="form-check-input" id="selectAllStorage" title="Chọn tất cả" />
+                                            </th>
+                                            <th>Mã tài sản</th>
+                                            <th>Tên thiết bị</th>
+                                            <th>Danh mục</th>
+                                            <th>Trạng thái</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var eq in Model.AvailableStorageEquipments)
+                                        {
+                                            <tr class="storage-eq-row" style="cursor: pointer;">
+                                                <td class="text-center">
+                                                    <input type="checkbox" class="form-check-input storage-eq-checkbox"
+                                                           name="equipmentIds" value="@eq.EquipmentId" />
+                                                </td>
+                                                <td class="fw-bold">@eq.AssetCode</td>
+                                                <td>@eq.EquipmentName</td>
+                                                <td><span class="badge bg-light text-dark border">@eq.Category.CategoryName</span></td>
+                                                <td>
+                                                    <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                                        <i class='bx bx-check-circle me-1'></i>Đang sử dụng
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="mb-2">
+                                <label for="assignReason" class="form-label fw-semibold">Ghi chú / Lý do bàn giao (không bắt buộc)</label>
+                                <input type="text" id="assignReason" name="reason" class="form-control" maxlength="450"
+                                       placeholder="VD: Cấp phát bổ sung thiết bị cho phòng @Model.Room.RoomCode" />
+                            </div>
+                        }
+                    </div>
+
+                    <div class="modal-footer bg-light d-flex justify-content-between align-items-center">
+                        <span class="text-muted small" id="selectedStorageCount">Đã chọn: 0 thiết bị</span>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                            @if (Model.AvailableStorageEquipments.Any())
+                            {
+                                <button type="submit" class="btn btn-primary" id="submitAssignStorageBtn" disabled>
+                                    <i class='bx bx-check me-1'></i> Thêm vào phòng
+                                </button>
+                            }
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        $(document).ready(function () {
+            function updateSelectedState() {
+                const count = $('.storage-eq-checkbox:checked').length;
+                $('#selectedStorageCount').text(`Đã chọn: ${count} thiết bị`);
+                $('#submitAssignStorageBtn').prop('disabled', count === 0);
+
+                const visibleCheckboxes = $('.storage-eq-row:visible .storage-eq-checkbox');
+                const visibleChecked = $('.storage-eq-row:visible .storage-eq-checkbox:checked');
+                $('#selectAllStorage').prop('checked', visibleCheckboxes.length > 0 && visibleCheckboxes.length === visibleChecked.length);
+            }
+
+            // Click row to toggle checkbox
+            $(document).on('click', '.storage-eq-row', function (e) {
+                if ($(e.target).is('input[type="checkbox"]')) return;
+                const cb = $(this).find('.storage-eq-checkbox');
+                cb.prop('checked', !cb.prop('checked'));
+                updateSelectedState();
+            });
+
+            $(document).on('change', '.storage-eq-checkbox', updateSelectedState);
+
+            $('#selectAllStorage').on('change', function () {
+                const isChecked = $(this).is(':checked');
+                $('.storage-eq-row:visible .storage-eq-checkbox').prop('checked', isChecked);
+                updateSelectedState();
+            });
+
+            $('#storageSearchInput').on('input', function () {
+                const keyword = ($(this).val() || '').toLowerCase().trim();
+                $('.storage-eq-row').each(function () {
+                    const text = $(this).text().toLowerCase();
+                    $(this).toggle(text.indexOf(keyword) !== -1);
+                });
+                updateSelectedState();
+            });
+        });
+    </script>
+}

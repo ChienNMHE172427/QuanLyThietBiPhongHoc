@@ -1,0 +1,253 @@
+@model PRN_Project.Models.EquipmentListViewModel
+
+@if (!Model.CategoryGroups.Any())
+{
+    <div class="card border-0 shadow-sm bg-white rounded-3">
+        <div class="card-body text-center text-muted py-5">
+            <i class='bx bx-category fs-1 d-block mb-2'></i>
+            Chưa có danh mục thiết bị nào trong hệ thống.
+            @if (User.IsInRole("Admin"))
+            {
+                <div class="mt-3">
+                    <a asp-controller="EquipmentCategory" asp-action="Create" class="btn btn-primary btn-sm">
+                        <i class='bx bx-plus'></i> Thêm danh mục đầu tiên
+                    </a>
+                </div>
+            }
+        </div>
+    </div>
+}
+else
+{
+    var visibleGroups = Model.IsFiltering
+        ? Model.CategoryGroups.Where(g => g.Equipments.Any()).ToList()
+        : Model.CategoryGroups;
+
+    if (Model.IsFiltering && !visibleGroups.Any())
+    {
+        <div class="card border-0 shadow-sm bg-white rounded-3">
+            <div class="card-body text-center text-muted py-5">
+                <i class='bx bx-search-alt-2 fs-1 d-block mb-2'></i>
+                Không tìm thấy thiết bị nào khớp với điều kiện lọc.
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="d-flex flex-column gap-3" id="categoryAccordion">
+            @foreach (var group in visibleGroups)
+            {
+                bool isExpanded = (Model.IsFiltering && group.Equipments.Any()) || Model.ExpandCategoryId == group.CategoryId;
+                string collapseId = $"cat-collapse-{group.CategoryId}";
+
+                <div class="card border-0 shadow-sm bg-white rounded-3 overflow-hidden">
+                    <div class="card-header bg-white border-0 py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2 category-toggle-header"
+                         role="button"
+                         data-bs-toggle="collapse"
+                         data-bs-target="#@collapseId"
+                         aria-expanded="@(isExpanded ? "true" : "false")"
+                         aria-controls="@collapseId"
+                         style="cursor: pointer;">
+                        <div class="d-flex align-items-center gap-3">
+                            <i class='bx @(isExpanded ? "bx-chevron-down" : "bx-chevron-right") fs-4 text-primary category-chevron'></i>
+                            <div>
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <span class="fw-bold fs-5 text-dark">@group.CategoryName</span>
+                                    @if (Model.IsFiltering)
+                                    {
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1">
+                                            @group.Equipments.Count khớp
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1">
+                                            @group.TotalActiveCount thiết bị
+                                        </span>
+                                    }
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(group.Description))
+                                {
+                                    <small class="text-muted d-block mt-0.5">@group.Description</small>
+                                }
+                            </div>
+                        </div>
+
+                        @if (User.IsInRole("Admin"))
+                        {
+                            <div class="d-flex align-items-center gap-2" onclick="event.stopPropagation();">
+                                <a asp-controller="EquipmentCategory" asp-action="Edit" asp-route-id="@group.CategoryId"
+                                   class="btn btn-sm btn-outline-primary" title="Sửa danh mục">
+                                    <i class='bx bx-edit-alt'></i>
+                                </a>
+                                <form asp-controller="EquipmentCategory" asp-action="Delete" asp-route-id="@group.CategoryId" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Xóa danh mục"
+                                            onclick="return confirm('Bạn có chắc chắn muốn xóa danh mục @group.CategoryName?');">
+                                        <i class='bx bx-trash'></i>
+                                    </button>
+                                </form>
+                            </div>
+                        }
+                    </div>
+
+                    <div id="@collapseId" class="collapse @(isExpanded ? "show" : "") border-top category-collapse-body" data-category-id="@group.CategoryId">
+                        @if (!group.Equipments.Any())
+                        {
+                            <div class="p-4 text-center text-muted">
+                                <i class='bx bx-box fs-3 d-block mb-1'></i>
+                                Chưa có thiết bị nào trong danh mục này.
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0 category-equipment-table">
+                                    <thead class="table-light text-muted uppercase fs-7">
+                                        <tr>
+                                            <th class="ps-4 sortable-col" data-col-index="0" data-sort-type="text" style="width: 15%; cursor: pointer; user-select: none;">
+                                                <span class="d-inline-flex align-items-center gap-1">
+                                                    Mã tài sản <i class='bx bx-sort-alt-2 sort-icon text-muted opacity-50'></i>
+                                                </span>
+                                            </th>
+                                            <th class="sortable-col" data-col-index="1" data-sort-type="text" style="width: 24%; cursor: pointer; user-select: none;">
+                                                <span class="d-inline-flex align-items-center gap-1">
+                                                    Tên thiết bị <i class='bx bx-sort-alt-2 sort-icon text-muted opacity-50'></i>
+                                                </span>
+                                            </th>
+                                            <th class="sortable-col" data-col-index="2" data-sort-type="text" style="width: 18%; cursor: pointer; user-select: none;">
+                                                <span class="d-inline-flex align-items-center gap-1">
+                                                    Vị trí hiện tại <i class='bx bx-sort-alt-2 sort-icon text-muted opacity-50'></i>
+                                                </span>
+                                            </th>
+                                            <th class="sortable-col" data-col-index="3" data-sort-type="text" style="width: 15%; cursor: pointer; user-select: none;">
+                                                <span class="d-inline-flex align-items-center gap-1">
+                                                    Trạng thái <i class='bx bx-sort-alt-2 sort-icon text-muted opacity-50'></i>
+                                                </span>
+                                            </th>
+                                            <th class="sortable-col" data-col-index="4" data-sort-type="date" style="width: 13%; cursor: pointer; user-select: none;">
+                                                <span class="d-inline-flex align-items-center gap-1">
+                                                    Bảo hành <i class='bx bx-sort-alt-2 sort-icon text-muted opacity-50'></i>
+                                                </span>
+                                            </th>
+                                            <th class="pe-4 text-end" style="width: 15%">Hành động</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var item in group.Equipments)
+                                        {
+                                            string statusText = !item.IsActive ? "Ngừng hoạt động" : item.Status switch
+                                            {
+                                                "InUse" => "Đang sử dụng",
+                                                "PendingRepair" => "Chờ sửa chữa",
+                                                "UnderMaintenance" => "Đang bảo trì",
+                                                _ => item.Status
+                                            };
+                                            string warrantySortValue = item.WarrantyExpiry?.ToString("yyyy-MM-dd") ?? "";
+
+                                            <tr class="equipment-row @(!item.IsActive ? "table-secondary bg-opacity-50" : "")">
+                                                <td class="ps-4 fw-bold" data-sort-value="@item.AssetCode">@item.AssetCode</td>
+                                                <td data-sort-value="@item.EquipmentName">@item.EquipmentName</td>
+                                                <td data-sort-value="@item.RoomDisplayName">
+                                                    <span class="text-muted">
+                                                        <i class='bx bx-door-open me-1'></i>@item.RoomDisplayName
+                                                    </span>
+                                                </td>
+                                                <td data-sort-value="@statusText">
+                                                    @if (!item.IsActive)
+                                                    {
+                                                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2.5 py-1.5">
+                                                            <i class='bx bx-power-off me-1'></i>Ngừng hoạt động
+                                                        </span>
+                                                    }
+                                                    else
+                                                    {
+                                                        @switch (item.Status)
+                                                        {
+                                                            case "InUse":
+                                                                <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5">
+                                                                    <i class='bx bx-check-circle me-1'></i>Đang sử dụng
+                                                                </span>
+                                                                break;
+                                                            case "PendingRepair":
+                                                                <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-2.5 py-1.5">
+                                                                    <i class='bx bx-error-circle me-1'></i>Chờ sửa chữa
+                                                                </span>
+                                                                break;
+                                                            case "UnderMaintenance":
+                                                                <span class="badge bg-info-subtle text-info border border-info-subtle px-2.5 py-1.5">
+                                                                    <i class='bx bx-wrench me-1'></i>Đang bảo trì
+                                                                </span>
+                                                                break;
+                                                            default:
+                                                                <span class="badge bg-light text-dark border px-2.5 py-1.5">@item.Status</span>
+                                                                break;
+                                                        }
+                                                    }
+                                                </td>
+                                                <td data-sort-value="@warrantySortValue">@(item.WarrantyExpiry?.ToString("dd/MM/yyyy") ?? "Không có")</td>
+                                                <td class="pe-4 text-end">
+                                                    <div class="d-inline-flex gap-1">
+                                                        <a asp-action="Details" asp-route-id="@item.EquipmentId"
+                                                           class="btn btn-sm btn-outline-info" title="Chi tiết & Lịch sử">
+                                                            <i class='bx bx-history'></i>
+                                                        </a>
+
+                                                        @if (item.IsActive)
+                                                        {
+                                                            <a asp-action="ProposeTransfer" asp-route-id="@item.EquipmentId"
+                                                               class="btn btn-sm btn-outline-secondary"
+                                                               title="@(User.IsInRole("Admin") ? "Điều chuyển thiết bị" : "Đề xuất luân chuyển")">
+                                                                <i class='bx bx-transfer'></i>
+                                                            </a>
+
+                                                            @if (User.IsInRole("Admin"))
+                                                            {
+                                                                <a asp-action="Edit" asp-route-id="@item.EquipmentId"
+                                                                   class="btn btn-sm btn-outline-primary" title="Chỉnh sửa thông tin">
+                                                                    <i class='bx bx-edit-alt'></i>
+                                                                </a>
+                                                                <button type="button"
+                                                                        class="btn btn-sm btn-outline-danger btn-deactivate-equipment"
+                                                                        title="Ngừng hoạt động & Về kho"
+                                                                        data-bs-toggle="modal"
+                                                                        data-bs-target="#deactivateEquipmentModal"
+                                                                        data-equipment-id="@item.EquipmentId"
+                                                                        data-equipment-label="@item.AssetCode - @item.EquipmentName"
+                                                                        data-equipment-room="@item.RoomDisplayName">
+                                                                    <i class='bx bx-power-off'></i>
+                                                                </button>
+                                                            }
+                                                        }
+                                                        else if (User.IsInRole("Admin"))
+                                                        {
+                                                            <form asp-action="Reactivate" method="post" class="d-inline">
+                                                                @Html.AntiForgeryToken()
+                                                                <input type="hidden" name="equipmentId" value="@item.EquipmentId" />
+                                                                <button type="submit" class="btn btn-sm btn-outline-success" title="Kích hoạt lại tại kho"
+                                                                        onclick="return confirm('Kích hoạt lại thiết bị @item.AssetCode tại kho?');">
+                                                                    <i class='bx bx-revision'></i>
+                                                                </button>
+                                                            </form>
+                                                        }
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="d-flex flex-wrap justify-content-between align-items-center px-4 py-2.5 bg-light bg-opacity-50 border-top category-pagination-bar">
+                                <small class="text-muted category-page-info"></small>
+                                <nav aria-label="Phân trang danh mục">
+                                    <ul class="pagination pagination-sm mb-0 category-pagination-list"></ul>
+                                </nav>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+}
