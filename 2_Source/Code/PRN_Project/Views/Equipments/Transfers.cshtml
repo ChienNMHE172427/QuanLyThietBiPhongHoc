@@ -56,14 +56,14 @@
     <!-- Table Card -->
     <div class="card border-0 shadow-sm bg-white rounded-3 overflow-hidden">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+            <table class="table table-hover align-middle mb-0" id="transfersTable">
                 <thead class="table-light text-muted uppercase fs-7">
                     <tr>
-                        <th style="width: 15%">Mã tài sản</th>
-                        <th style="width: 25%">Tên thiết bị</th>
-                        <th style="width: 15%">Loại</th>
-                        <th style="width: 20%">Vị trí hiện tại</th>
-                        <th style="width: 15%">Trạng thái</th>
+                        <th class="sortable-col" data-sort-type="text" style="width: 15%">Mã tài sản</th>
+                        <th class="sortable-col" data-sort-type="text" style="width: 25%">Tên thiết bị</th>
+                        <th class="sortable-col" data-sort-type="text" style="width: 15%">Loại</th>
+                        <th class="sortable-col" data-sort-type="text" style="width: 20%">Vị trí hiện tại</th>
+                        <th class="sortable-col" data-sort-type="text" style="width: 15%">Trạng thái</th>
                         <th style="width: 10%" class="text-end">Hành động</th>
                     </tr>
                 </thead>
@@ -84,6 +84,14 @@
             const $tableBody = $('#transferTableBody');
             
             let debounceTimer;
+
+            function initTransfersTable() {
+                if (window.CemsTable) {
+                    window.CemsTable.init('#transfersTable', { pageSize: 10 });
+                }
+            }
+
+            initTransfersTable();
 
             // Trigger search with delay
             function triggerSearch() {
@@ -119,6 +127,10 @@
                     $tableBody.html(html);
                     // Reset visual loading state
                     $tableBody.css('opacity', '1');
+                    if (window.CemsTable) {
+                        const ctrl = window.CemsTable.init('#transfersTable', { pageSize: 10 });
+                        ctrl.resetPage();
+                    }
                 })
                 .catch(error => {
                     console.error('Error during transfers search:', error);

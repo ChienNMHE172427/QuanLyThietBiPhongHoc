@@ -141,13 +141,13 @@
                     else
                     {
                         <div class="table-responsive">
-                            <table class="table table-hover align-middle mb-0">
+                            <table class="table table-hover align-middle mb-0" id="lecturerRoomEquipmentsTable">
                                 <thead class="table-light text-muted uppercase fs-7">
                                     <tr>
-                                        <th class="ps-4">Mã tài sản</th>
-                                        <th>Tên thiết bị</th>
-                                        <th>Loại thiết bị</th>
-                                        <th>Trạng thái thiết bị</th>
+                                        <th class="ps-4 sortable-col" data-sort-type="text">Mã tài sản</th>
+                                        <th class="sortable-col" data-sort-type="text">Tên thiết bị</th>
+                                        <th class="sortable-col" data-sort-type="text">Loại thiết bị</th>
+                                        <th class="sortable-col" data-sort-type="text">Trạng thái thiết bị</th>
                                         <th class="pe-4 text-end">Thao tác</th>
                                     </tr>
                                 </thead>
@@ -155,10 +155,10 @@
                                     @foreach (var equipment in Model.Equipments)
                                     {
                                         <tr>
-                                            <td class="ps-4 fw-bold">@equipment.AssetCode</td>
-                                            <td class="fw-medium">@equipment.EquipmentName</td>
-                                            <td><span class="badge bg-light text-dark border">@equipment.CategoryName</span></td>
-                                            <td>
+                                            <td class="ps-4 fw-bold" data-sort-value="@equipment.AssetCode">@equipment.AssetCode</td>
+                                            <td class="fw-medium" data-sort-value="@equipment.EquipmentName">@equipment.EquipmentName</td>
+                                            <td data-sort-value="@equipment.CategoryName"><span class="badge bg-light text-dark border">@equipment.CategoryName</span></td>
+                                            <td data-sort-value="@equipment.StatusText">
                                                 <span class="badge @equipment.StatusBadgeClass px-2.5 py-1.5">@equipment.StatusText</span>
                                             </td>
                                             <td class="pe-4 text-end">
@@ -258,3 +258,13 @@
         }
     }
 </div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            if (window.CemsTable) {
+                window.CemsTable.init('#lecturerRoomEquipmentsTable', { pageSize: 10 });
+            }
+        });
+    </script>
+}

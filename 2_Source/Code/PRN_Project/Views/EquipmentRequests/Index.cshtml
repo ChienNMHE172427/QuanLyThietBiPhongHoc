@@ -4,6 +4,15 @@
     ViewData["Title"] = "Yêu cầu Thiết bị";
     bool isLecturer = User.IsInRole("Lecturer");
     bool isAdmin = User.IsInRole("Admin");
+    string currentSortBy = Model.SortBy ?? "";
+    string currentSortDir = string.Equals(Model.SortDir, "desc", System.StringComparison.OrdinalIgnoreCase) ? "desc" : "asc";
+    string NextDir(string col) => string.Equals(currentSortBy, col, System.StringComparison.OrdinalIgnoreCase) && currentSortDir == "asc" ? "desc" : "asc";
+    string SortIcon(string col)
+    {
+        if (!string.Equals(currentSortBy, col, System.StringComparison.OrdinalIgnoreCase))
+            return "bx bx-sort-alt-2 text-muted";
+        return currentSortDir == "asc" ? "bx bx-up-arrow-alt text-primary" : "bx bx-down-arrow-alt text-primary";
+    }
 }
 
 <div class="container-fluid py-4">
@@ -36,6 +45,8 @@
     <div class="card border-0 shadow-sm mb-4 bg-white rounded-3">
         <div class="card-body p-4">
             <form method="get" id="requestFilterForm" class="row g-3 align-items-end">
+                <input type="hidden" name="sortBy" value="@Model.SortBy" />
+                <input type="hidden" name="sortDir" value="@Model.SortDir" />
                 <div class="col-md-4">
                     <label for="SearchInput" class="form-label fw-semibold text-muted">Tìm kiếm</label>
                     <div class="input-group">
@@ -98,12 +109,37 @@
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light text-muted uppercase fs-7">
                         <tr>
-                            <th class="ps-4">Mã</th>
-                            <th>Phòng học</th>
-                            <th>Loại & Số lượng</th>
+                            <th class="ps-4">
+                                <a asp-action="Index" asp-route-search="@Model.Search" asp-route-roomId="@Model.RoomId" asp-route-categoryId="@Model.CategoryId" asp-route-status="@Model.Status"
+                                   asp-route-sortBy="requestid" asp-route-sortDir="@NextDir("requestid")" class="text-decoration-none text-dark d-inline-flex align-items-center gap-1">
+                                    Mã <i class='@SortIcon("requestid")'></i>
+                                </a>
+                            </th>
+                            <th>
+                                <a asp-action="Index" asp-route-search="@Model.Search" asp-route-roomId="@Model.RoomId" asp-route-categoryId="@Model.CategoryId" asp-route-status="@Model.Status"
+                                   asp-route-sortBy="room" asp-route-sortDir="@NextDir("room")" class="text-decoration-none text-dark d-inline-flex align-items-center gap-1">
+                                    Phòng học <i class='@SortIcon("room")'></i>
+                                </a>
+                            </th>
+                            <th>
+                                <a asp-action="Index" asp-route-search="@Model.Search" asp-route-roomId="@Model.RoomId" asp-route-categoryId="@Model.CategoryId" asp-route-status="@Model.Status"
+                                   asp-route-sortBy="category" asp-route-sortDir="@NextDir("category")" class="text-decoration-none text-dark d-inline-flex align-items-center gap-1">
+                                    Loại &amp; Số lượng <i class='@SortIcon("category")'></i>
+                                </a>
+                            </th>
                             <th>Lý do / Nhu cầu</th>
-                            <th>Trạng thái</th>
-                            <th>Thời gian & Phụ trách</th>
+                            <th>
+                                <a asp-action="Index" asp-route-search="@Model.Search" asp-route-roomId="@Model.RoomId" asp-route-categoryId="@Model.CategoryId" asp-route-status="@Model.Status"
+                                   asp-route-sortBy="status" asp-route-sortDir="@NextDir("status")" class="text-decoration-none text-dark d-inline-flex align-items-center gap-1">
+                                    Trạng thái <i class='@SortIcon("status")'></i>
+                                </a>
+                            </th>
+                            <th>
+                                <a asp-action="Index" asp-route-search="@Model.Search" asp-route-roomId="@Model.RoomId" asp-route-categoryId="@Model.CategoryId" asp-route-status="@Model.Status"
+                                   asp-route-sortBy="requestedat" asp-route-sortDir="@NextDir("requestedat")" class="text-decoration-none text-dark d-inline-flex align-items-center gap-1">
+                                    Thời gian &amp; Người gửi <i class='@SortIcon("requestedat")'></i>
+                                </a>
+                            </th>
                             <th class="pe-4 text-end">Hành động</th>
                         </tr>
                     </thead>
@@ -202,20 +238,23 @@
                             <li class="page-item @(Model.CurrentPage == 1 ? "disabled" : "")">
                                 <a class="page-link" asp-action="Index" asp-route-page="@(Model.CurrentPage - 1)"
                                    asp-route-search="@Model.Search" asp-route-roomId="@Model.RoomId"
-                                   asp-route-categoryId="@Model.CategoryId" asp-route-status="@Model.Status">Trước</a>
+                                   asp-route-categoryId="@Model.CategoryId" asp-route-status="@Model.Status"
+                                   asp-route-sortBy="@Model.SortBy" asp-route-sortDir="@Model.SortDir">Trước</a>
                             </li>
                             @for (int i = 1; i <= Model.TotalPages; i++)
                             {
                                 <li class="page-item @(Model.CurrentPage == i ? "active" : "")">
                                     <a class="page-link" asp-action="Index" asp-route-page="@i"
                                        asp-route-search="@Model.Search" asp-route-roomId="@Model.RoomId"
-                                       asp-route-categoryId="@Model.CategoryId" asp-route-status="@Model.Status">@i</a>
+                                       asp-route-categoryId="@Model.CategoryId" asp-route-status="@Model.Status"
+                                       asp-route-sortBy="@Model.SortBy" asp-route-sortDir="@Model.SortDir">@i</a>
                                 </li>
                             }
                             <li class="page-item @(Model.CurrentPage == Model.TotalPages ? "disabled" : "")">
                                 <a class="page-link" asp-action="Index" asp-route-page="@(Model.CurrentPage + 1)"
                                    asp-route-search="@Model.Search" asp-route-roomId="@Model.RoomId"
-                                   asp-route-categoryId="@Model.CategoryId" asp-route-status="@Model.Status">Sau</a>
+                                   asp-route-categoryId="@Model.CategoryId" asp-route-status="@Model.Status"
+                                   asp-route-sortBy="@Model.SortBy" asp-route-sortDir="@Model.SortDir">Sau</a>
                             </li>
                         </ul>
                     </nav>
@@ -314,15 +353,15 @@
                             </span>
                         </div>
 
-                        <div class="border rounded mb-3" style="max-height: 240px; overflow-y: auto;">
-                            <table class="table table-sm table-hover align-middle mb-0">
+                        <div class="border rounded mb-2" style="max-height: 240px; overflow-y: auto;">
+                            <table class="table table-sm table-hover align-middle mb-0" id="admEquipmentTable">
                                 <thead class="table-light sticky-top">
                                     <tr>
                                         <th style="width: 36px;"></th>
-                                        <th>Mã tài sản</th>
-                                        <th>Tên thiết bị</th>
-                                        <th>Loại</th>
-                                        <th>Nguồn / Vị trí hiện tại</th>
+                                        <th class="sortable-col" data-sort-type="text">Mã tài sản</th>
+                                        <th class="sortable-col" data-sort-type="text">Tên thiết bị</th>
+                                        <th class="sortable-col" data-sort-type="text">Loại</th>
+                                        <th class="sortable-col" data-sort-type="text">Nguồn / Vị trí hiện tại</th>
                                     </tr>
                                 </thead>
                                 <tbody id="admEquipmentListBody">
@@ -335,10 +374,10 @@
                                             <td class="text-center">
                                                 <input type="checkbox" class="form-check-input adm-equip-cb" name="equipmentIds" value="@eq.EquipmentId" />
                                             </td>
-                                            <td class="fw-bold">@eq.AssetCode</td>
-                                            <td>@eq.EquipmentName</td>
-                                            <td><span class="badge bg-light text-dark border">@eq.CategoryName</span></td>
-                                            <td>
+                                            <td class="fw-bold" data-sort-value="@eq.AssetCode">@eq.AssetCode</td>
+                                            <td data-sort-value="@eq.EquipmentName">@eq.EquipmentName</td>
+                                            <td data-sort-value="@eq.CategoryName"><span class="badge bg-light text-dark border">@eq.CategoryName</span></td>
+                                            <td data-sort-value="@(eq.IsInStorage ? "Lưu kho" : $"Từ phòng {eq.CurrentRoomDisplayName}")">
                                                 @if (eq.IsInStorage)
                                                 {
                                                     <span class="badge bg-success-subtle text-success border border-success-subtle">Lưu kho</span>
@@ -353,6 +392,7 @@
                                 </tbody>
                             </table>
                         </div>
+                        <div id="admModalPagination" class="cems-pagination-wrapper d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 small mb-2"></div>
                         <div id="admNoEquipMsg" class="alert alert-warning small d-none">
                             Không có thiết bị cùng loại phù hợp khả dụng trong kho hoặc ở phòng khác. Bạn có thể nhập lý do và bấm "Từ chối".
                         </div>
@@ -408,6 +448,23 @@
             let admCurrentCatId = null;
             let admCurrentRoomId = null;
             let admTargetQty = 0;
+            let admTableCtrl = null;
+
+            function matchesAdminRequest(tr) {
+                if (admCurrentCatId === null || admCurrentRoomId === null) return false;
+                const rowCatId = Number(tr.getAttribute('data-category-id'));
+                const rowRoomAttr = tr.getAttribute('data-current-room-id');
+                const rowRoomId = (rowRoomAttr === null || rowRoomAttr === '') ? null : Number(rowRoomAttr);
+                return rowCatId === admCurrentCatId && rowRoomId !== admCurrentRoomId;
+            }
+
+            if (document.getElementById('admEquipmentTable') && window.CemsTable) {
+                admTableCtrl = window.CemsTable.init('#admEquipmentTable', {
+                    pageSize: 10,
+                    paginationContainer: '#admModalPagination',
+                    filterFn: matchesAdminRequest
+                });
+            }
 
             function updateAdminSelectionState() {
                 const checkedCount = $('.adm-equip-cb:checked').length;
@@ -415,7 +472,7 @@
                 $('#admTargetQty').text(admTargetQty);
 
                 const reachedMax = admTargetQty > 0 && checkedCount >= admTargetQty;
-                $('.adm-equip-row:visible .adm-equip-cb').each(function () {
+                $('.adm-equip-cb').each(function () {
                     if (!this.checked) {
                         $(this).prop('disabled', reachedMax);
                     } else {
@@ -429,17 +486,16 @@
 
             function filterAdminEquipmentRows() {
                 let visibleCount = 0;
-                $('.adm-equip-row').each(function () {
-                    const rowCatId = Number($(this).attr('data-category-id'));
-                    const rowRoomAttr = $(this).attr('data-current-room-id');
-                    const rowRoomId = (rowRoomAttr === undefined || rowRoomAttr === '') ? null : Number(rowRoomAttr);
-                    const match = rowCatId === admCurrentCatId && rowRoomId !== admCurrentRoomId;
-                    $(this).toggle(match);
-                    if (!match) {
-                        $(this).find('.adm-equip-cb').prop('checked', false).prop('disabled', false);
-                    }
-                    if (match) visibleCount++;
-                });
+                if (admTableCtrl) {
+                    admTableCtrl.setFilter(matchesAdminRequest);
+                    visibleCount = admTableCtrl.getVisibleCount();
+                } else {
+                    $('.adm-equip-row').each(function () {
+                        const match = matchesAdminRequest(this);
+                        $(this).toggle(match);
+                        if (match) visibleCount++;
+                    });
+                }
                 $('#admNoEquipMsg').toggleClass('d-none', visibleCount > 0);
             }
 
@@ -465,6 +521,10 @@
 
                 filterAdminEquipmentRows();
                 updateAdminSelectionState();
+            });
+
+            $(document).on('click', '#admModalPagination .page-link', function () {
+                setTimeout(updateAdminSelectionState, 0);
             });
 
             $('#admApproveNote').on('input', function () {

@@ -6,7 +6,9 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using PRN_Project.Hubs;
 using PRN_Project.Models;
 
 namespace PRN_Project.Controllers
@@ -15,15 +17,20 @@ namespace PRN_Project.Controllers
     public class EquipmentRequestsController : Controller
     {
         private readonly AppDbContext _context;
+        private readonly IHubContext<CemsHub>? _hubContext;
 
-        public EquipmentRequestsController(AppDbContext context)
+        public EquipmentRequestsController(AppDbContext context, IHubContext<CemsHub>? hubContext = null)
         {
             _context = context;
+            _hubContext = hubContext;
         }
+
+        private Task NotifyDataChangedAsync() =>
+            _hubContext != null ? _hubContext.Clients.All.SendAsync("DataChanged") : Task.CompletedTask;
 
         // GET: EquipmentRequests
         [HttpGet]
-        public async Task<IActionResult> Index(string? search, int? roomId, int? categoryId, string? status, int page = 1)
+        public async Task<IActionResult> Index(string? search, int? roomId, int? categoryId, string? status, string? sortBy = null, string? sortDir = null, int page = 1)
         {
             var userId = GetCurrentUserId();
             if (userId == null)
@@ -85,11 +92,27 @@ namespace PRN_Project.Controllers
                 .Select(e => new { e.CategoryId, e.CurrentRoomId })
                 .ToListAsync();
 
+            var normalizedSortBy = sortBy?.Trim().ToLowerInvariant();
+            var normalizedSortDir = string.Equals(sortDir, "desc", StringComparison.OrdinalIgnoreCase) ? "desc" : "asc";
+            bool isDesc = normalizedSortDir == "desc";
+
+            query = normalizedSortBy switch
+            {
+                "requestid" or "id" => isDesc ? query.OrderByDescending(r => r.RequestId) : query.OrderBy(r => r.RequestId),
+                "room" => isDesc ? query.OrderByDescending(r => r.Room.RoomCode).ThenByDescending(r => r.RequestedAt) : query.OrderBy(r => r.Room.RoomCode).ThenByDescending(r => r.RequestedAt),
+                "category" => isDesc ? query.OrderByDescending(r => r.Category.CategoryName).ThenByDescending(r => r.RequestedAt) : query.OrderBy(r => r.Category.CategoryName).ThenByDescending(r => r.RequestedAt),
+                "quantity" => isDesc ? query.OrderByDescending(r => r.Quantity).ThenByDescending(r => r.RequestedAt) : query.OrderBy(r => r.Quantity).ThenByDescending(r => r.RequestedAt),
+                "status" => isDesc ? query.OrderByDescending(r => r.Status).ThenByDescending(r => r.RequestedAt) : query.OrderBy(r => r.Status).ThenByDescending(r => r.RequestedAt),
+                "requester" => isDesc ? query.OrderByDescending(r => r.RequestedByNavigation.FullName).ThenByDescending(r => r.RequestedAt) : query.OrderBy(r => r.RequestedByNavigation.FullName).ThenByDescending(r => r.RequestedAt),
+                "requestedat" => isDesc ? query.OrderByDescending(r => r.RequestedAt) : query.OrderBy(r => r.RequestedAt),
+                _ => query
+                    .OrderBy(r =>
+                        r.Status == "Pending" ? 1 :
+                        r.Status == "Completed" ? 2 : 3)
+                    .ThenByDescending(r => r.RequestedAt)
+            };
+
             var rawRequests = await query
-                .OrderBy(r =>
-                    r.Status == "Pending" ? 1 :
-                    r.Status == "Completed" ? 2 : 3)
-                .ThenByDescending(r => r.RequestedAt)
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
                 .ToListAsync();
@@ -130,6 +153,8 @@ namespace PRN_Project.Controllers
                 RoomId = roomId,
                 CategoryId = categoryId,
                 Status = status,
+                SortBy = sortBy,
+                SortDir = sortDir,
                 CurrentPage = page,
                 TotalPages = totalPages,
                 TotalItems = totalItems,
@@ -280,6 +305,7 @@ namespace PRN_Project.Controllers
 
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
+                await NotifyDataChangedAsync();
             }
             catch (Exception)
             {
@@ -388,9 +414,21 @@ namespace PRN_Project.Controllers
             request.Quantity = model.Quantity;
             request.Reason = model.Reason.Trim();
 
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+                await NotifyDataChangedAsync();
+                TempData["SuccessMessage"] = $"Đã cập nhật yêu cầu #REQ-{request.RequestId} thành công.";
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                TempData["ErrorMessage"] = "Yêu cầu này vừa được Admin xử lý hoặc cập nhật bởi thao tác khác.";
+            }
+            catch (DbUpdateException)
+            {
+                TempData["ErrorMessage"] = "Không thể cập nhật yêu cầu do dữ liệu không hợp lệ hoặc xung đột.";
+            }
 
-            TempData["SuccessMessage"] = $"Đã cập nhật yêu cầu #REQ-{request.RequestId} thành công.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -428,9 +466,21 @@ namespace PRN_Project.Controllers
             }
 
             _context.EquipmentRequests.Remove(request);
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+                await NotifyDataChangedAsync();
+                TempData["SuccessMessage"] = $"Đã xóa yêu cầu #REQ-{id} thành công.";
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                TempData["ErrorMessage"] = "Yêu cầu vừa được xử lý hoặc xóa bởi thao tác khác.";
+            }
+            catch (DbUpdateException)
+            {
+                TempData["ErrorMessage"] = "Không thể xóa yêu cầu lúc này. Vui lòng thử lại.";
+            }
 
-            TempData["SuccessMessage"] = $"Đã xóa yêu cầu #REQ-{id} thành công.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -478,9 +528,21 @@ namespace PRN_Project.Controllers
                 RelatedEntityId = request.RequestId
             });
 
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+                await NotifyDataChangedAsync();
+                TempData["SuccessMessage"] = $"Đã từ chối yêu cầu #REQ-{request.RequestId}.";
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                TempData["ErrorMessage"] = "Yêu cầu vừa được xử lý hoặc cập nhật bởi thao tác khác. Vui lòng tải lại trang.";
+            }
+            catch (DbUpdateException)
+            {
+                TempData["ErrorMessage"] = "Có lỗi xảy ra khi từ chối yêu cầu. Vui lòng thử lại.";
+            }
 
-            TempData["SuccessMessage"] = $"Đã từ chối yêu cầu #REQ-{request.RequestId}.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -675,8 +737,19 @@ namespace PRN_Project.Controllers
 
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
+                await NotifyDataChangedAsync();
 
                 TempData["SuccessMessage"] = $"Đã cấp phát/điều chuyển {selectedEquipments.Count} thiết bị ({assetCodes}) vào phòng {request.Room.RoomCode} cho yêu cầu #REQ-{request.RequestId}.";
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                await transaction.RollbackAsync();
+                TempData["ErrorMessage"] = "Yêu cầu hoặc một số thiết bị được chọn vừa thay đổi bởi thao tác khác. Giao dịch đã hoàn tác, vui lòng kiểm tra lại.";
+            }
+            catch (DbUpdateException)
+            {
+                await transaction.RollbackAsync();
+                TempData["ErrorMessage"] = "Không thể hoàn tất cấp phát do xung đột dữ liệu. Giao dịch đã hoàn tác, vui lòng kiểm tra lại.";
             }
             catch (Exception)
             {

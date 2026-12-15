@@ -65,19 +65,15 @@ public class RoomEquipmentItemViewModel
         ? "Đang chờ xử lý"
         : Status == "InUse"
             ? "Đang sử dụng"
-            : Status == "UnderMaintenance"
-                ? "Đang bảo trì"
-                : Status == "ProposedDisposal"
-                    ? "Đề xuất thanh lý"
-                    : Status == "Disposed"
-                        ? "Đã thanh lý"
-                        : Status;
+            : Status == "ProposedDisposal"
+                ? "Đề xuất thanh lý"
+                : Status == "Disposed"
+                    ? "Đã thanh lý"
+                    : Status;
 
     public string StatusBadgeClass => HasPendingIncident || Status == "PendingRepair"
         ? "bg-warning-subtle text-warning border"
         : Status == "InUse"
             ? "bg-success-subtle text-success border"
-            : Status == "UnderMaintenance"
-                ? "bg-info-subtle text-info border"
-                : "bg-light text-dark border";
+            : "bg-light text-dark border";
 }

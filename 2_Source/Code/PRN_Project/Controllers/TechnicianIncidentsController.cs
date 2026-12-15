@@ -31,7 +31,7 @@ namespace PRN_Project.Controllers
 
         // GET: TechnicianIncidents
         [HttpGet]
-        public async Task<IActionResult> Index(string? search, string? status, int? roomId, int page = 1)
+        public async Task<IActionResult> Index(string? search, string? status, int? roomId, string? sortBy = null, string? sortDir = null, int page = 1)
         {
             await IncidentAssignmentHelper.CheckAndRevokeOverdueIncidentsAsync(_context, _hubContext);
 
@@ -69,6 +69,26 @@ namespace PRN_Project.Controllers
                 query = query.Where(i => i.RoomId == roomId.Value);
             }
 
+            var normalizedSortBy = sortBy?.Trim().ToLowerInvariant();
+            var normalizedSortDir = string.Equals(sortDir, "desc", StringComparison.OrdinalIgnoreCase) ? "desc" : "asc";
+            bool isDesc = normalizedSortDir == "desc";
+
+            query = normalizedSortBy switch
+            {
+                "incidentid" or "id" => isDesc ? query.OrderByDescending(i => i.IncidentId) : query.OrderBy(i => i.IncidentId),
+                "room" => isDesc ? query.OrderByDescending(i => i.Room.RoomCode).ThenByDescending(i => i.ReportedAt) : query.OrderBy(i => i.Room.RoomCode).ThenByDescending(i => i.ReportedAt),
+                "equipment" => isDesc ? query.OrderByDescending(i => i.Equipment.AssetCode).ThenByDescending(i => i.ReportedAt) : query.OrderBy(i => i.Equipment.AssetCode).ThenByDescending(i => i.ReportedAt),
+                "status" => isDesc ? query.OrderByDescending(i => i.Status).ThenByDescending(i => i.ReportedAt) : query.OrderBy(i => i.Status).ThenByDescending(i => i.ReportedAt),
+                "reportedat" => isDesc ? query.OrderByDescending(i => i.ReportedAt) : query.OrderBy(i => i.ReportedAt),
+                _ => query
+                    .OrderBy(i =>
+                        i.Status == "Pending" ? 1 :
+                        i.Status == "InProgress" ? 2 :
+                        i.Status == "Resolved" ? 3 :
+                        i.Status == "Cancelled" ? 4 : 5)
+                    .ThenByDescending(i => i.ReportedAt)
+            };
+
             int pageSize = 10;
             int totalItems = await query.CountAsync();
             int totalPages = (int)Math.Ceiling(totalItems / (double)pageSize);
@@ -76,27 +96,17 @@ namespace PRN_Project.Controllers
             if (page < 1) page = 1;
 
             var incidents = await query
-                .OrderBy(i =>
-                    i.Status == "Pending" ? 1 :
-                    i.Status == "InProgress" ? 2 :
-                    i.Status == "Resolved" ? 3 :
-                    i.Status == "Cancelled" ? 4 : 5)
-                .ThenByDescending(i => i.ReportedAt)
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
                 .ToListAsync();
-
-            // AJAX request check
-            if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
-            {
-                return PartialView("_IncidentTableBody", incidents);
-            }
 
             var model = new TechnicianIncidentListViewModel
             {
                 Search = search,
                 Status = status,
                 RoomId = roomId,
+                SortBy = sortBy,
+                SortDir = sortDir,
                 CurrentPage = page,
                 TotalPages = totalPages,
                 PageSize = pageSize,
@@ -114,6 +124,12 @@ namespace PRN_Project.Controllers
                     new() { Value = "Cancelled", Text = "Đã hủy (Cancelled)" }
                 }
             };
+
+            // AJAX request check
+            if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+            {
+                return PartialView("_IncidentListPartial", model);
+            }
 
             return View(model);
         }
@@ -237,10 +253,23 @@ namespace PRN_Project.Controllers
                 });
             }
 
-            await _context.SaveChangesAsync();
-            await NotifyDataChangedAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+                await NotifyDataChangedAsync();
 
-            TempData["SuccessMessage"] = "Đã tiếp nhận sự cố. Vui lòng tiến hành kiểm tra thiết bị.";
+                TempData["SuccessMessage"] = "Đã tiếp nhận sự cố. Vui lòng tiến hành kiểm tra thiết bị.";
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                TempData["ErrorMessage"] = "Sự cố vừa được thu hồi hoặc cập nhật bởi thao tác khác. Vui lòng kiểm tra lại.";
+                return RedirectToAction(nameof(Index));
+            }
+            catch (DbUpdateException)
+            {
+                TempData["ErrorMessage"] = "Không thể tiếp nhận sự cố lúc này. Vui lòng thử lại.";
+            }
+
             return RedirectToAction(nameof(Details), new { id = incident.IncidentId });
         }
 
@@ -286,7 +315,6 @@ namespace PRN_Project.Controllers
             incident.AssignedTo = technicianId;
             incident.DueDate = dueDate;
             incident.IsOverdue = false;
-            await _context.SaveChangesAsync();
 
             // Send notification
             _context.Notifications.Add(new Notification
@@ -301,10 +329,22 @@ namespace PRN_Project.Controllers
                 RelatedEntityId = incident.IncidentId
             });
 
-            await _context.SaveChangesAsync();
-            await NotifyDataChangedAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+                await NotifyDataChangedAsync();
 
-            TempData["SuccessMessage"] = $"Đã phân công sự cố cho {technician.FullName} thành công (hạn tiếp nhận: {timeoutMinutes} phút).";
+                TempData["SuccessMessage"] = $"Đã phân công sự cố cho {technician.FullName} thành công (hạn tiếp nhận: {timeoutMinutes} phút).";
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                TempData["ErrorMessage"] = "Sự cố vừa được phân công hoặc thay đổi bởi thao tác khác. Vui lòng tải lại trang.";
+            }
+            catch (DbUpdateException)
+            {
+                TempData["ErrorMessage"] = "Không thể phân công sự cố lúc này. Vui lòng thử lại.";
+            }
+
             return RedirectToAction(nameof(Details), new { id = incident.IncidentId });
         }
 
@@ -346,10 +386,22 @@ namespace PRN_Project.Controllers
                 RelatedEntityId = incident.IncidentId
             });
 
-            await _context.SaveChangesAsync();
-            await NotifyDataChangedAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+                await NotifyDataChangedAsync();
 
-            TempData["SuccessMessage"] = $"Đã thu hồi phân công sự cố INC-#{incident.IncidentId}. Bạn có thể phân công cho kỹ thuật viên khác.";
+                TempData["SuccessMessage"] = $"Đã thu hồi phân công sự cố INC-#{incident.IncidentId}. Bạn có thể phân công cho kỹ thuật viên khác.";
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                TempData["ErrorMessage"] = "Sự cố vừa được kỹ thuật viên tiếp nhận hoặc cập nhật bởi thao tác khác. Vui lòng tải lại trang.";
+            }
+            catch (DbUpdateException)
+            {
+                TempData["ErrorMessage"] = "Không thể thu hồi phân công sự cố lúc này. Vui lòng thử lại.";
+            }
+
             return RedirectToAction(nameof(Details), new { id = incident.IncidentId });
         }
 
@@ -456,6 +508,18 @@ namespace PRN_Project.Controllers
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
                 await NotifyDataChangedAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                await transaction.RollbackAsync();
+                TempData["ErrorMessage"] = "Sự cố hoặc thiết bị vừa thay đổi bởi thao tác khác. Vui lòng tải lại trang và thử lại.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+            catch (DbUpdateException)
+            {
+                await transaction.RollbackAsync();
+                TempData["ErrorMessage"] = "Không thể hoàn thành sự cố do xung đột dữ liệu. Vui lòng thử lại.";
+                return RedirectToAction(nameof(Details), new { id });
             }
             catch (Exception)
             {
@@ -582,10 +646,22 @@ namespace PRN_Project.Controllers
                 techIndex = (techIndex + 1) % validTechIds.Count;
             }
 
-            await _context.SaveChangesAsync();
-            await NotifyDataChangedAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+                await NotifyDataChangedAsync();
 
-            TempData["SuccessMessage"] = $"Đã phân công thành công {incidents.Count} sự cố cho {validTechIds.Count} kỹ thuật viên.";
+                TempData["SuccessMessage"] = $"Đã phân công thành công {incidents.Count} sự cố cho {validTechIds.Count} kỹ thuật viên.";
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                TempData["ErrorMessage"] = "Một hoặc nhiều sự cố trong nhóm vừa được phân công hoặc thay đổi bởi thao tác khác. Vui lòng tải lại trang.";
+            }
+            catch (DbUpdateException)
+            {
+                TempData["ErrorMessage"] = "Không thể phân công nhóm sự cố do xung đột dữ liệu. Vui lòng thử lại.";
+            }
+
             return RedirectToAction(nameof(GroupedIncidents));
         }
 

@@ -32,20 +32,20 @@
     <div class="card shadow border-0 rounded-4">
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
+                <table class="table table-hover align-middle mb-0" id="roomEquipmentsTable">
                     <thead class="table-light">
                         <tr>
-                            <th class="ps-4">Mã tài sản</th>
-                            <th>Tên thiết bị</th>
-                            <th>Danh mục</th>
-                            <th>Tình trạng</th>
-                            <th>Ngày cập nhật</th>
+                            <th class="ps-4 sortable-col" data-sort-type="text">Mã tài sản</th>
+                            <th class="sortable-col" data-sort-type="text">Tên thiết bị</th>
+                            <th class="sortable-col" data-sort-type="text">Danh mục</th>
+                            <th class="sortable-col" data-sort-type="text">Tình trạng</th>
+                            <th class="sortable-col" data-sort-type="date">Ngày cập nhật</th>
                         </tr>
                     </thead>
                     <tbody>
                         @if (!Model.Equipments.Any())
                         {
-                            <tr>
+                            <tr data-empty-row="true">
                                 <td colspan="5" class="text-center py-5 text-muted">
                                     <i class='bx bx-box fs-1 d-block mb-2 text-black-50'></i>
                                     Hiện tại chưa có thiết bị nào trong phòng này.
@@ -54,8 +54,9 @@
                         }
                         @foreach (var item in Model.Equipments)
                         {
+                            var lastDate = item.UpdatedAt ?? item.CreatedAt;
                             <tr>
-                                <td class="ps-4 fw-bold">
+                                <td class="ps-4 fw-bold" data-sort-value="@item.AssetCode">
                                     <a asp-controller="Equipments" asp-action="Details" asp-route-id="@item.EquipmentId" class="text-decoration-none">
                                         @item.AssetCode
                                     </a>
@@ -83,11 +84,6 @@
                                                     <i class='bx bx-error-circle me-1'></i> Chờ sửa chữa
                                                 </span>
                                                 break;
-                                            case "UnderMaintenance":
-                                                <span class="badge bg-info-subtle text-info border border-info-subtle px-2.5 py-1.5">
-                                                    <i class='bx bx-wrench me-1'></i> Đang bảo trì
-                                                </span>
-                                                break;
                                             default:
                                                 <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2.5 py-1.5">
                                                     <i class='bx bx-info-circle me-1'></i> @item.Status
@@ -96,7 +92,7 @@
                                         }
                                     }
                                 </td>
-                                <td>@(item.UpdatedAt?.ToString("dd/MM/yyyy") ?? item.CreatedAt.ToString("dd/MM/yyyy"))</td>
+                                <td data-sort-value="@lastDate.ToString("yyyy-MM-ddTHH:mm:ss")">@lastDate.ToString("dd/MM/yyyy")</td>
                             </tr>
                         }
                     </tbody>
@@ -143,17 +139,17 @@
                                 </small>
                             </div>
 
-                            <div class="table-responsive border rounded-3 mb-3" style="max-height: 320px; overflow-y: auto;">
+                            <div class="table-responsive border rounded-3 mb-2" style="max-height: 320px; overflow-y: auto;">
                                 <table class="table table-hover align-middle mb-0" id="storageEquipmentsTable">
                                     <thead class="table-light sticky-top">
                                         <tr>
                                             <th style="width: 45px;" class="text-center">
-                                                <input type="checkbox" class="form-check-input" id="selectAllStorage" title="Chọn tất cả" />
+                                                <input type="checkbox" class="form-check-input" id="selectAllStorage" title="Chọn tất cả trên trang" />
                                             </th>
-                                            <th>Mã tài sản</th>
-                                            <th>Tên thiết bị</th>
-                                            <th>Danh mục</th>
-                                            <th>Trạng thái</th>
+                                            <th class="sortable-col" data-sort-type="text">Mã tài sản</th>
+                                            <th class="sortable-col" data-sort-type="text">Tên thiết bị</th>
+                                            <th class="sortable-col" data-sort-type="text">Danh mục</th>
+                                            <th class="sortable-col" data-sort-type="text">Trạng thái</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -177,6 +173,7 @@
                                     </tbody>
                                 </table>
                             </div>
+                            <div id="storageModalPagination" class="cems-pagination-wrapper d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 small mb-2"></div>
 
                             <div class="mb-2">
                                 <label for="assignReason" class="form-label fw-semibold">Ghi chú / Lý do bàn giao (không bắt buộc)</label>
@@ -207,6 +204,23 @@
 @section Scripts {
     <script>
         $(document).ready(function () {
+            if (window.CemsTable) {
+                window.CemsTable.init('#roomEquipmentsTable', { pageSize: 10 });
+            }
+
+            let storageTableCtrl = null;
+            let currentKeyword = '';
+            if (document.getElementById('storageEquipmentsTable') && window.CemsTable) {
+                storageTableCtrl = window.CemsTable.init('#storageEquipmentsTable', {
+                    pageSize: 10,
+                    paginationContainer: '#storageModalPagination',
+                    filterFn: function (tr) {
+                        if (!currentKeyword) return true;
+                        return tr.textContent.toLowerCase().indexOf(currentKeyword) !== -1;
+                    }
+                });
+            }
+
             function updateSelectedState() {
                 const count = $('.storage-eq-checkbox:checked').length;
                 $('#selectedStorageCount').text(`Đã chọn: ${count} thiết bị`);
@@ -227,6 +241,10 @@
 
             $(document).on('change', '.storage-eq-checkbox', updateSelectedState);
 
+            $(document).on('click', '#storageModalPagination .page-link', function () {
+                setTimeout(updateSelectedState, 0);
+            });
+
             $('#selectAllStorage').on('change', function () {
                 const isChecked = $(this).is(':checked');
                 $('.storage-eq-row:visible .storage-eq-checkbox').prop('checked', isChecked);
@@ -234,11 +252,13 @@
             });
 
             $('#storageSearchInput').on('input', function () {
-                const keyword = ($(this).val() || '').toLowerCase().trim();
-                $('.storage-eq-row').each(function () {
-                    const text = $(this).text().toLowerCase();
-                    $(this).toggle(text.indexOf(keyword) !== -1);
-                });
+                currentKeyword = ($(this).val() || '').toLowerCase().trim();
+                if (storageTableCtrl) {
+                    storageTableCtrl.setFilter(function (tr) {
+                        if (!currentKeyword) return true;
+                        return tr.textContent.toLowerCase().indexOf(currentKeyword) !== -1;
+                    });
+                }
                 updateSelectedState();
             });
         });

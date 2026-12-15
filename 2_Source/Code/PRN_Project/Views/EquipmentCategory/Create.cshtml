@@ -26,6 +26,9 @@
                                 <input asp-for="CategoryName" class="form-control" placeholder="Nhập tên loại thiết bị (VD: Máy chiếu)" />
                             </div>
                             <span asp-validation-for="CategoryName" class="text-danger small mt-1 d-block"></span>
+                            <small class="text-muted d-block mt-1">
+                                <i class='bx bx-info-circle me-1'></i>Tên danh mục sẽ tự động chuẩn hóa viết hoa chữ cái đầu mỗi từ và hệ thống tự sinh mã danh mục duy nhất (VD: "âm nhạc" &rarr; "Âm Nhạc", mã "AN").
+                            </small>
                         </div>
 
                         <div class="d-grid mt-4">

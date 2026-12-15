@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel.DataAnnotations;
 
 namespace PRN_Project.Models;
 
@@ -31,6 +32,9 @@ public partial class EquipmentRequest
     public string? AdminNote { get; set; }
 
     public string? HandoverNote { get; set; }
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 
     public virtual Room Room { get; set; } = null!;
 

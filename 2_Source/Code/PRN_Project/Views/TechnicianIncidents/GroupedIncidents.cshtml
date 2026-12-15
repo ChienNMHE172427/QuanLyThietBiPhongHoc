@@ -26,10 +26,10 @@
     }
     else
     {
-        <div class="row g-4">
+        <div class="row g-4" id="groupedIncidentCards">
             @foreach (var group in Model.GroupedIncidents)
             {
-                <div class="col-12 col-xl-6">
+                <div class="col-12 col-xl-6 grouped-incident-card">
                     <div class="card border-0 shadow-sm h-100">
                         <div class="card-header bg-white border-bottom-0 pt-4 pb-0">
                             <div class="d-flex justify-content-between align-items-center">
@@ -47,21 +47,21 @@
                         
                         <div class="card-body">
                             <div class="table-responsive">
-                                <table class="table table-sm align-middle">
+                                <table class="table table-sm align-middle grouped-incident-table">
                                     <thead class="table-light text-muted fs-7">
                                         <tr>
-                                            <th>Thiết bị</th>
-                                            <th>Mã tài sản</th>
-                                            <th>Mô tả lỗi</th>
+                                            <th class="sortable-col" data-sort-type="text">Thiết bị</th>
+                                            <th class="sortable-col" data-sort-type="text">Mã tài sản</th>
+                                            <th class="sortable-col" data-sort-type="text">Mô tả lỗi</th>
                                         </tr>
                                     </thead>
                                     <tbody class="fs-7">
                                         @foreach (var incident in group.Incidents)
                                         {
                                             <tr>
-                                                <td class="fw-medium">@incident.Equipment.EquipmentName</td>
-                                                <td class="text-muted">@incident.Equipment.AssetCode</td>
-                                                <td>
+                                                <td class="fw-medium" data-sort-value="@incident.Equipment.EquipmentName">@incident.Equipment.EquipmentName</td>
+                                                <td class="text-muted" data-sort-value="@incident.Equipment.AssetCode">@incident.Equipment.AssetCode</td>
+                                                <td data-sort-value="@incident.Description">
                                                     <span class="d-inline-block text-truncate" style="max-width: 150px;" title="@incident.Description">
                                                         @incident.Description
                                                     </span>
@@ -100,11 +100,53 @@
                 </div>
             }
         </div>
+        <div id="groupedCardsPagination" class="mt-3 d-flex justify-content-between align-items-center"></div>
     }
 </div>
 
 @section Scripts {
-    <!-- Select2 or Custom styles for multi-select could be added here if needed -->
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            if (window.CemsTable) {
+                document.querySelectorAll('.grouped-incident-table').forEach(function (tbl) {
+                    window.CemsTable.init(tbl, { pageSize: 10 });
+                });
+            }
+
+            // Phân trang nhóm nếu có > 10 nhóm phòng
+            const cards = Array.from(document.querySelectorAll('.grouped-incident-card'));
+            const pagHost = document.getElementById('groupedCardsPagination');
+            const pageSize = 10;
+            if (cards.length > pageSize && pagHost) {
+                let currentPage = 1;
+                const totalPages = Math.ceil(cards.length / pageSize);
+
+                function renderGroupPage(p) {
+                    currentPage = Math.min(Math.max(1, p), totalPages);
+                    const start = (currentPage - 1) * pageSize;
+                    const end = start + pageSize;
+                    cards.forEach((c, i) => {
+                        c.style.display = (i >= start && i < end) ? '' : 'none';
+                    });
+
+                    let html = `<small class="text-muted">Hiển thị ${start + 1}-${Math.min(end, cards.length)} / ${cards.length} nhóm phòng</small>`;
+                    html += '<nav><ul class="pagination pagination-sm mb-0">';
+                    html += `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}"><button type="button" class="page-link" data-gp="${currentPage - 1}">Trước</button></li>`;
+                    for (let i = 1; i <= totalPages; i++) {
+                        html += `<li class="page-item ${i === currentPage ? 'active' : ''}"><button type="button" class="page-link" data-gp="${i}">${i}</button></li>`;
+                    }
+                    html += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}"><button type="button" class="page-link" data-gp="${currentPage + 1}">Sau</button></li>`;
+                    html += '</ul></nav>';
+                    pagHost.innerHTML = html;
+                    pagHost.querySelectorAll('button[data-gp]').forEach(btn => {
+                        btn.addEventListener('click', () => renderGroupPage(Number(btn.getAttribute('data-gp'))));
+                    });
+                }
+
+                renderGroupPage(1);
+            }
+        });
+    </script>
     <style>
         select[multiple] {
             height: 80px;

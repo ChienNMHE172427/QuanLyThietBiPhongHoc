@@ -6,11 +6,9 @@ namespace PRN_Project.Models
 {
     public class EquipmentCreateViewModel
     {
-        [Required(ErrorMessage = "Vui lòng nhập mã tài sản.")]
         [StringLength(50, ErrorMessage = "Mã tài sản không được vượt quá 50 ký tự.")]
-        [RegularExpression(@"^[a-zA-Z0-9_\-]+$", ErrorMessage = "Mã tài sản chỉ gồm chữ cái, chữ số, dấu gạch ngang (-) và gạch dưới (_).")]
         [Display(Name = "Mã tài sản")]
-        public string AssetCode { get; set; } = null!;
+        public string? AssetCode { get; set; }
 
         [Required(ErrorMessage = "Vui lòng nhập tên thiết bị.")]
         [StringLength(150, ErrorMessage = "Tên thiết bị không được vượt quá 150 ký tự.")]

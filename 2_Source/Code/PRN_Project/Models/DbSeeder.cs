@@ -49,11 +49,11 @@ namespace PRN_Project.Models
             EnsureCategory(context, "Điều hòa", "Thiết bị điều hòa không khí phòng học", now);
             context.SaveChanges();
 
-            EnsureRoom(context, "AL101", "AL101", "Alpha", 35, "Phòng học (P)", true, now);
-            EnsureRoom(context, "AL202", "AL202", "Alpha", 35, "Phòng học (P)", true, now);
-            EnsureRoom(context, "BE301", "BE301", "Beta", 35, "Phòng LAB", true, now);
-            EnsureRoom(context, "GA101", "GA101", "Gamma", 80, "Phòng hội trường", true, now);
-            EnsureRoom(context, "DE404", "DE404", "Delta", 20, "Nhà vệ sinh (WC)", false, now);
+            EnsureRoom(context, "AL-101", "AL-101", "Alpha", 35, "Phòng học (P)", true, now);
+            EnsureRoom(context, "AL-202", "AL-202", "Alpha", 35, "Phòng học (P)", true, now);
+            EnsureRoom(context, "BE-301", "BE-301", "Beta", 35, "Phòng LAB", true, now);
+            EnsureRoom(context, "GA-101", "GA-101", "Gamma", 80, "Phòng hội trường", true, now);
+            EnsureRoom(context, "DE-404", "DE-404", "Delta", 20, "Phòng học (P)", false, now);
             context.SaveChanges();
         }
 
@@ -62,10 +62,10 @@ namespace PRN_Project.Models
             var lec1 = context.Users.FirstOrDefault(u => u.UserCode == "LEC001");
             var lec2 = context.Users.FirstOrDefault(u => u.UserCode == "LEC002");
 
-            var roomAl101 = context.Rooms.FirstOrDefault(r => r.RoomCode == "AL101");
-            var roomAl202 = context.Rooms.FirstOrDefault(r => r.RoomCode == "AL202");
-            var roomBe301 = context.Rooms.FirstOrDefault(r => r.RoomCode == "BE301");
-            var roomGa101 = context.Rooms.FirstOrDefault(r => r.RoomCode == "GA101");
+            var roomAl101 = context.Rooms.FirstOrDefault(r => r.RoomCode == "AL-101");
+            var roomAl202 = context.Rooms.FirstOrDefault(r => r.RoomCode == "AL-202");
+            var roomBe301 = context.Rooms.FirstOrDefault(r => r.RoomCode == "BE-301");
+            var roomGa101 = context.Rooms.FirstOrDefault(r => r.RoomCode == "GA-101");
 
             var now = DateTime.Now;
 
@@ -103,10 +103,10 @@ namespace PRN_Project.Models
             var computerCategory = context.EquipmentCategories.First(c => c.CategoryName == "Máy tính");
             var acCategory = context.EquipmentCategories.First(c => c.CategoryName == "Điều hòa");
 
-            var roomAl101 = context.Rooms.First(r => r.RoomCode == "AL101");
-            var roomAl202 = context.Rooms.First(r => r.RoomCode == "AL202");
-            var roomBe301 = context.Rooms.First(r => r.RoomCode == "BE301");
-            var roomGa101 = context.Rooms.First(r => r.RoomCode == "GA101");
+            var roomAl101 = context.Rooms.First(r => r.RoomCode == "AL-101");
+            var roomAl202 = context.Rooms.First(r => r.RoomCode == "AL-202");
+            var roomBe301 = context.Rooms.First(r => r.RoomCode == "BE-301");
+            var roomGa101 = context.Rooms.First(r => r.RoomCode == "GA-101");
 
             EnsureEquipment(context, "EQ-P101-PRJ-001", "Máy chiếu Epson EB-X49", projectorCategory.CategoryId, roomAl101.RoomId,
                 "EPX49-P101-001", "Epson", "FPT Trading", today.AddYears(-1), today.AddYears(1), "InUse", adminUser.UserId, now);
@@ -173,11 +173,11 @@ namespace PRN_Project.Models
                 return;
             }
 
-            var roomAl101 = context.Rooms.First(r => r.RoomCode == "AL101");
-            var roomAl202 = context.Rooms.First(r => r.RoomCode == "AL202");
-            var roomBe301 = context.Rooms.First(r => r.RoomCode == "BE301");
-            var roomGa101 = context.Rooms.First(r => r.RoomCode == "GA101");
-            var roomDe404 = context.Rooms.First(r => r.RoomCode == "DE404");
+            var roomAl101 = context.Rooms.First(r => r.RoomCode == "AL-101");
+            var roomAl202 = context.Rooms.First(r => r.RoomCode == "AL-202");
+            var roomBe301 = context.Rooms.First(r => r.RoomCode == "BE-301");
+            var roomGa101 = context.Rooms.First(r => r.RoomCode == "GA-101");
+            var roomDe404 = context.Rooms.First(r => r.RoomCode == "DE-404");
 
             // 1. RoomStatusLogs
             if (!context.RoomStatusLogs.Any())
@@ -334,9 +334,9 @@ namespace PRN_Project.Models
                 eqLabPc2.UpdatedBy = lec2.UserId;
                 eqLabPc2.UpdatedAt = now.AddHours(-5);
 
-                eqLabPrj2.Status = "UnderMaintenance";
-                eqLabPrj2.UpdatedBy = tech2.UserId;
-                eqLabPrj2.UpdatedAt = now.AddDays(-1);
+                eqLabPrj2.Status = "PendingRepair";
+                eqLabPrj2.UpdatedBy = lec2.UserId;
+                eqLabPrj2.UpdatedAt = now.AddDays(-2);
 
                 context.SaveChanges();
 
@@ -359,7 +359,7 @@ namespace PRN_Project.Models
                     new EquipmentStatusLog { EquipmentId = eqP101Mic.EquipmentId, ChangedBy = lec2.UserId, OldStatus = "InUse", NewStatus = "PendingRepair", FieldChanged = "Status", OldValue = "InUse", NewValue = "PendingRepair", ChangeReason = "Lecturer submitted an incident report.", ChangedAt = now.AddMinutes(-18) },
                     new EquipmentStatusLog { EquipmentId = eqP202Prj.EquipmentId, ChangedBy = lec1.UserId, OldStatus = "InUse", NewStatus = "PendingRepair", FieldChanged = "Status", OldValue = "InUse", NewValue = "PendingRepair", ChangeReason = "Lecturer submitted an incident report.", ChangedAt = now.AddHours(-3) },
                     new EquipmentStatusLog { EquipmentId = eqLabPc2.EquipmentId, ChangedBy = lec2.UserId, OldStatus = "InUse", NewStatus = "PendingRepair", FieldChanged = "Status", OldValue = "InUse", NewValue = "PendingRepair", ChangeReason = "Lecturer submitted an incident report.", ChangedAt = now.AddHours(-5) },
-                    new EquipmentStatusLog { EquipmentId = eqLabPrj2.EquipmentId, ChangedBy = tech2.UserId, OldStatus = "PendingRepair", NewStatus = "UnderMaintenance", FieldChanged = "Status", OldValue = "PendingRepair", NewValue = "UnderMaintenance", ChangeReason = "Gửi thiết bị đi bảo hành tại trung tâm sửa chữa.", ChangedAt = now.AddDays(-1) },
+                    new EquipmentStatusLog { EquipmentId = eqLabPrj2.EquipmentId, ChangedBy = lec2.UserId, OldStatus = "InUse", NewStatus = "PendingRepair", FieldChanged = "Status", OldValue = "InUse", NewValue = "PendingRepair", ChangeReason = "Lecturer submitted an incident report.", ChangedAt = now.AddDays(-2) },
                     new EquipmentStatusLog { EquipmentId = eqP202Pc.EquipmentId, ChangedBy = tech2.UserId, OldStatus = "PendingRepair", NewStatus = "InUse", FieldChanged = "Status", OldValue = "PendingRepair", NewValue = "InUse", ChangeReason = $"Kỹ thuật viên giải quyết sự cố #{incResolved.IncidentId}: Đã cài lại driver Realtek Audio.", ChangedAt = now.AddDays(-4) }
                 );
 
@@ -648,13 +648,32 @@ namespace PRN_Project.Models
 
         private static void EnsureCategory(AppDbContext context, string name, string description, DateTime createdAt)
         {
-            if (context.EquipmentCategories.Any(category => category.CategoryName == name))
+            var normalizedName = CodeGeneratorHelper.NormalizeCategoryName(name);
+            var existing = context.EquipmentCategories.Local
+                    .FirstOrDefault(c => c.CategoryName == name || c.CategoryName == normalizedName)
+                ?? context.EquipmentCategories
+                    .FirstOrDefault(c => c.CategoryName == name || c.CategoryName == normalizedName);
+
+            if (existing != null)
             {
+                if (string.IsNullOrWhiteSpace(existing.CategoryCode))
+                {
+                    existing.CategoryCode = CodeGeneratorHelper.GenerateUniqueCategoryCode(
+                        normalizedName,
+                        code => context.EquipmentCategories.Local.Any(c => c.CategoryId != existing.CategoryId && c.CategoryCode == code)
+                                || context.EquipmentCategories.Any(c => c.CategoryId != existing.CategoryId && c.CategoryCode == code));
+                }
                 return;
             }
 
+            var categoryCode = CodeGeneratorHelper.GenerateUniqueCategoryCode(
+                normalizedName,
+                code => context.EquipmentCategories.Local.Any(c => c.CategoryCode == code)
+                        || context.EquipmentCategories.Any(c => c.CategoryCode == code));
+
             context.EquipmentCategories.Add(new EquipmentCategory
             {
+                CategoryCode = categoryCode,
                 CategoryName = name,
                 Description = description,
                 CreatedAt = createdAt
@@ -671,8 +690,21 @@ namespace PRN_Project.Models
             bool isActive,
             DateTime createdAt)
         {
-            if (context.Rooms.Any(room => room.RoomCode == roomCode))
+            var legacyCode = roomCode.Replace("-", string.Empty);
+            var existing = context.Rooms.Local.FirstOrDefault(room => room.RoomCode == roomCode || room.RoomCode == legacyCode)
+                ?? context.Rooms.FirstOrDefault(room => room.RoomCode == roomCode || room.RoomCode == legacyCode);
+
+            if (existing != null)
             {
+                if (existing.RoomCode != roomCode)
+                {
+                    existing.RoomCode = roomCode;
+                    existing.RoomName = roomName;
+                }
+                if (existing.RoomType == "Nhà vệ sinh (WC)")
+                {
+                    existing.RoomType = roomType;
+                }
                 return;
             }
 

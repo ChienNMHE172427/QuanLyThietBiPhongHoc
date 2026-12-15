@@ -9,6 +9,8 @@ namespace PRN_Project.Models
         public string? SearchTerm { get; set; }
         public string? RoleFilter { get; set; }
         public string? StatusFilter { get; set; }
+        public string? SortBy { get; set; }
+        public string? SortDir { get; set; }
         public int CurrentPage { get; set; } = 1;
         public int TotalPages { get; set; } = 1;
         public int PageSize { get; set; } = 10;

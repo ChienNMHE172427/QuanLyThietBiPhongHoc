@@ -33,9 +33,6 @@
                         case "PendingRepair":
                             <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-3 py-2 fs-7"><i class='bx bx-error-circle me-1'></i>Chờ sửa chữa</span>
                             break;
-                        case "UnderMaintenance":
-                            <span class="badge bg-info-subtle text-info border border-info-subtle px-3 py-2 fs-7"><i class='bx bx-wrench me-1'></i>Đang bảo trì ngoài</span>
-                            break;
                         default:
                             <span class="badge bg-light text-dark border px-3 py-2 fs-7">@Model.Status</span>
                             break;
@@ -151,27 +148,27 @@
                             {
                                 <div class="timeline">
                                     <div class="table-responsive">
-                                        <table class="table table-striped align-middle">
+                                        <table class="table table-striped align-middle" id="statusLogsTable">
                                             <thead>
                                                 <tr class="table-light text-muted uppercase fs-8">
-                                                    <th>Thời gian</th>
-                                                    <th>Người thực hiện</th>
-                                                    <th>Nội dung thay đổi</th>
-                                                    <th>Giá trị cũ</th>
-                                                    <th>Giá trị mới</th>
-                                                    <th>Lý do</th>
+                                                    <th class="sortable-col" data-sort-type="date" data-default-dir="desc">Thời gian</th>
+                                                    <th class="sortable-col" data-sort-type="text">Người thực hiện</th>
+                                                    <th class="sortable-col" data-sort-type="text">Nội dung thay đổi</th>
+                                                    <th class="sortable-col" data-sort-type="text">Giá trị cũ</th>
+                                                    <th class="sortable-col" data-sort-type="text">Giá trị mới</th>
+                                                    <th class="sortable-col" data-sort-type="text">Lý do</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
                                                 @foreach (var log in statusLogs)
                                                 {
                                                     <tr>
-                                                        <td class="fs-7 text-nowrap">@log.ChangedAt.ToString("dd/MM/yyyy HH:mm")</td>
-                                                        <td>
+                                                        <td class="fs-7 text-nowrap" data-sort-value="@log.ChangedAt.ToString("yyyy-MM-ddTHH:mm:ss")">@log.ChangedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                                                        <td data-sort-value="@log.ChangedByNavigation.FullName">
                                                             <span class="fw-medium">@log.ChangedByNavigation.FullName</span>
                                                             <small class="text-muted d-block">(@log.ChangedByNavigation.Role)</small>
                                                         </td>
-                                                        <td>
+                                                        <td data-sort-value="@log.FieldChanged">
                                                             <span class="badge bg-light text-dark border">@log.FieldChanged</span>
                                                         </td>
                                                         <td>
@@ -216,22 +213,22 @@
                             else
                             {
                                 <div class="table-responsive">
-                                    <table class="table table-striped align-middle">
+                                    <table class="table table-striped align-middle" id="transferHistoriesTable">
                                         <thead>
                                             <tr class="table-light text-muted uppercase fs-8">
-                                                <th>Thời gian</th>
-                                                <th>Phòng đi</th>
-                                                <th>Phòng đến</th>
-                                                <th>Người điều chuyển</th>
-                                                <th>Lý do</th>
+                                                <th class="sortable-col" data-sort-type="date" data-default-dir="desc">Thời gian</th>
+                                                <th class="sortable-col" data-sort-type="text">Phòng đi</th>
+                                                <th class="sortable-col" data-sort-type="text">Phòng đến</th>
+                                                <th class="sortable-col" data-sort-type="text">Người điều chuyển</th>
+                                                <th class="sortable-col" data-sort-type="text">Lý do</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             @foreach (var trans in transfers)
                                             {
                                                 <tr>
-                                                    <td class="fs-7 text-nowrap">@trans.TransferDate.ToString("dd/MM/yyyy HH:mm")</td>
-                                                    <td>
+                                                    <td class="fs-7 text-nowrap" data-sort-value="@trans.TransferDate.ToString("yyyy-MM-ddTHH:mm:ss")">@trans.TransferDate.ToString("dd/MM/yyyy HH:mm")</td>
+                                                    <td data-sort-value="@(trans.FromRoom != null ? trans.FromRoom.RoomCode : "Lưu kho")">
                                                         @if (trans.FromRoom != null)
                                                         {
                                                             <span class="text-muted"><i class='bx bx-door-open me-1'></i>@trans.FromRoom.RoomCode - @trans.FromRoom.RoomName</span>
@@ -241,7 +238,7 @@
                                                             <span class="text-muted italic"><i class='bx bx-archive-in me-1'></i>Khởi tạo / Lưu kho</span>
                                                         }
                                                     </td>
-                                                    <td>
+                                                    <td data-sort-value="@(trans.ToRoom != null ? trans.ToRoom.RoomCode : "Kho")">
                                                         @if (trans.ToRoom != null)
                                                         {
                                                             <span class="text-dark fw-bold"><i class='bx bx-door-open me-1 text-primary'></i>@trans.ToRoom.RoomCode - @trans.ToRoom.RoomName</span>
@@ -251,7 +248,7 @@
                                                             <span class="text-secondary fw-bold"><i class='bx bx-archive me-1'></i>Kho / Chờ xử lý</span>
                                                         }
                                                     </td>
-                                                    <td>
+                                                    <td data-sort-value="@trans.TransferredByNavigation.FullName">
                                                         <span class="fw-medium">@trans.TransferredByNavigation.FullName</span>
                                                         <small class="text-muted d-block">(@trans.TransferredByNavigation.Role)</small>
                                                     </td>
@@ -303,4 +300,15 @@
             </div>
         </div>
     </div>
+}
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            if (window.CemsTable) {
+                window.CemsTable.init('#statusLogsTable', { pageSize: 10 });
+                window.CemsTable.init('#transferHistoriesTable', { pageSize: 10 });
+            }
+        });
+    </script>
 }

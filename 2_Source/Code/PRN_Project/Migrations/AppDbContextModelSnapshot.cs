@@ -131,6 +131,12 @@ namespace PRN_Project.Migrations
                     b.Property<DateOnly?>("PurchaseDate")
                         .HasColumnType("date");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.Property<string>("SerialNumber")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -197,6 +203,11 @@ namespace PRN_Project.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CategoryId"));
 
+                    b.Property<string>("CategoryCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<string>("CategoryName")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -212,6 +223,9 @@ namespace PRN_Project.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("CategoryId");
+
+                    b.HasIndex(new[] { "CategoryCode" }, "UQ_EquipmentCategories_Code")
+                        .IsUnique();
 
                     b.HasIndex(new[] { "CategoryName" }, "UQ_EquipmentCategories_Name")
                         .IsUnique();
@@ -275,6 +289,12 @@ namespace PRN_Project.Migrations
                     b.Property<int>("RoomId")
                         .HasColumnType("int")
                         .HasColumnName("RoomID");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -411,6 +431,12 @@ namespace PRN_Project.Migrations
                         .HasColumnType("int")
                         .HasColumnName("RoomID");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -434,6 +460,10 @@ namespace PRN_Project.Migrations
 
                     b.HasIndex(new[] { "Status", "ReportedAt" }, "IX_Incident_Status")
                         .IsDescending(false, true);
+
+                    b.HasIndex(new[] { "EquipmentId" }, "IX_UQ_Incident_ActiveEquipment")
+                        .IsUnique()
+                        .HasFilter("([Status] IN ('Pending', 'InProgress'))");
 
                     b.ToTable("IncidentReports");
                 });
@@ -818,6 +848,12 @@ namespace PRN_Project.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -833,13 +869,15 @@ namespace PRN_Project.Migrations
 
                     b.HasIndex("ApprovedBy");
 
-                    b.HasIndex("EquipmentId");
-
                     b.HasIndex("FromRoomId");
 
                     b.HasIndex("ProposedBy");
 
                     b.HasIndex("ToRoomId");
+
+                    b.HasIndex(new[] { "EquipmentId" }, "IX_UQ_TransferReq_PendingEquipment")
+                        .IsUnique()
+                        .HasFilter("([Status] = 'Pending')");
 
                     b.ToTable("TransferRequests");
                 });

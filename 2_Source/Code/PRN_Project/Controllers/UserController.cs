@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
+using PRN_Project.Hubs;
 using PRN_Project.Models;
 using System.Linq;
 using System.Threading.Tasks;
@@ -13,14 +15,19 @@ namespace PRN_Project.Controllers
     {
         private readonly AppDbContext _context;
         private readonly IEmailService _emailService;
+        private readonly IHubContext<CemsHub>? _hubContext;
 
-        public UserController(AppDbContext context, IEmailService emailService)
+        public UserController(AppDbContext context, IEmailService emailService, IHubContext<CemsHub>? hubContext = null)
         {
             _context = context;
             _emailService = emailService;
+            _hubContext = hubContext;
         }
 
-        public async Task<IActionResult> Index(string? searchTerm, string? roleFilter, string? statusFilter, int page = 1)
+        private Task NotifyDataChangedAsync() =>
+            _hubContext != null ? _hubContext.Clients.All.SendAsync("DataChanged") : Task.CompletedTask;
+
+        public async Task<IActionResult> Index(string? searchTerm, string? roleFilter, string? statusFilter, string? sortBy = null, string? sortDir = null, int page = 1)
         {
             var query = _context.Users.AsQueryable();
 
@@ -40,6 +47,21 @@ namespace PRN_Project.Controllers
                 query = query.Where(u => u.IsActive == isActive);
             }
 
+            var normalizedSortBy = sortBy?.Trim().ToLowerInvariant();
+            var normalizedSortDir = string.Equals(sortDir, "desc", System.StringComparison.OrdinalIgnoreCase) ? "desc" : "asc";
+            bool isDesc = normalizedSortDir == "desc";
+
+            query = normalizedSortBy switch
+            {
+                "usercode" => isDesc ? query.OrderByDescending(u => u.UserCode) : query.OrderBy(u => u.UserCode),
+                "fullname" => isDesc ? query.OrderByDescending(u => u.FullName) : query.OrderBy(u => u.FullName),
+                "email" => isDesc ? query.OrderByDescending(u => u.Email) : query.OrderBy(u => u.Email),
+                "role" => isDesc ? query.OrderByDescending(u => u.Role).ThenBy(u => u.FullName) : query.OrderBy(u => u.Role).ThenBy(u => u.FullName),
+                "status" or "isactive" => isDesc ? query.OrderByDescending(u => u.IsActive).ThenBy(u => u.FullName) : query.OrderBy(u => u.IsActive).ThenBy(u => u.FullName),
+                "createdat" => isDesc ? query.OrderByDescending(u => u.CreatedAt) : query.OrderBy(u => u.CreatedAt),
+                _ => query.OrderBy(u => u.Role).ThenByDescending(u => u.CreatedAt)
+            };
+
             int pageSize = 10;
             int totalItems = await query.CountAsync();
             int totalPages = (int)System.Math.Ceiling(totalItems / (double)pageSize);
@@ -49,8 +71,6 @@ namespace PRN_Project.Controllers
             if (page < 1) page = 1;
 
             var users = await query
-                .OrderBy(u => u.Role)
-                .ThenByDescending(u => u.CreatedAt)
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
                 .ToListAsync();
@@ -61,6 +81,8 @@ namespace PRN_Project.Controllers
                 SearchTerm = searchTerm,
                 RoleFilter = roleFilter,
                 StatusFilter = statusFilter,
+                SortBy = sortBy,
+                SortDir = sortDir,
                 CurrentPage = page,
                 TotalPages = totalPages,
                 PageSize = pageSize
@@ -211,6 +233,7 @@ namespace PRN_Project.Controllers
                 ";
 
                 await _emailService.SendEmailAsync(model.Email, subject, body);
+                await NotifyDataChangedAsync();
 
                 TempData["SuccessMessage"] = "Đã tạo tài khoản và gửi email thông báo thành công.";
                 return RedirectToAction(nameof(Index));
@@ -341,11 +364,23 @@ namespace PRN_Project.Controllers
                     _context.LecturerRooms.RemoveRange(user.LecturerRooms);
                 }
 
-                _context.Update(user);
-                await _context.SaveChangesAsync();
+                try
+                {
+                    _context.Update(user);
+                    await _context.SaveChangesAsync();
+                    await NotifyDataChangedAsync();
 
-                TempData["SuccessMessage"] = "Cập nhật tài khoản thành công.";
-                return RedirectToAction(nameof(Index));
+                    TempData["SuccessMessage"] = "Cập nhật tài khoản thành công.";
+                    return RedirectToAction(nameof(Index));
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    ModelState.AddModelError(string.Empty, "Dữ liệu tài khoản vừa bị cập nhật đồng thời. Vui lòng tải lại trang và thử lại.");
+                }
+                catch (DbUpdateException)
+                {
+                    ModelState.AddModelError(string.Empty, "Không thể cập nhật tài khoản do trùng dữ liệu hoặc xung đột. Vui lòng kiểm tra lại.");
+                }
             }
 
             model.AvailableRooms = await GetAvailableRoomsAsync();
@@ -373,10 +408,22 @@ namespace PRN_Project.Controllers
 
             user.IsActive = !user.IsActive;
             user.UpdatedAt = System.DateTime.Now;
-            _context.Update(user);
-            await _context.SaveChangesAsync();
+            try
+            {
+                _context.Update(user);
+                await _context.SaveChangesAsync();
+                await NotifyDataChangedAsync();
 
-            TempData["SuccessMessage"] = user.IsActive ? "Đã mở khóa tài khoản." : "Đã khóa tài khoản.";
+                TempData["SuccessMessage"] = user.IsActive ? "Đã mở khóa tài khoản." : "Đã khóa tài khoản.";
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                TempData["ErrorMessage"] = "Trạng thái tài khoản vừa bị thay đổi bởi thao tác khác. Vui lòng thử lại.";
+            }
+            catch (DbUpdateException)
+            {
+                TempData["ErrorMessage"] = "Có lỗi xảy ra khi cập nhật trạng thái tài khoản.";
+            }
             return RedirectToAction(nameof(Index));
         }
 

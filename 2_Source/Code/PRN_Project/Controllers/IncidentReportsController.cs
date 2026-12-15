@@ -241,10 +241,23 @@ namespace PRN_Project.Controllers
                 await transaction.CommitAsync();
                 await NotifyDataChangedAsync();
             }
+            catch (DbUpdateConcurrencyException)
+            {
+                await transaction.RollbackAsync();
+                ModelState.AddModelError(string.Empty, "Dữ liệu thiết bị vừa thay đổi bởi thao tác khác. Vui lòng tải lại trang và thử lại.");
+                return View(model);
+            }
+            catch (DbUpdateException)
+            {
+                await transaction.RollbackAsync();
+                ModelState.AddModelError(string.Empty, "Thiết bị này vừa có báo cáo sự cố đang hoạt động hoặc dữ liệu không hợp lệ.");
+                return View(model);
+            }
             catch
             {
                 await transaction.RollbackAsync();
-                throw;
+                ModelState.AddModelError(string.Empty, "Có lỗi xảy ra khi gửi báo cáo sự cố. Vui lòng thử lại.");
+                return View(model);
             }
 
             TempData["SuccessMessage"] = "Báo cáo sự cố đã được gửi cho Ban quản trị (Admin).";
@@ -320,9 +333,24 @@ namespace PRN_Project.Controllers
             }
 
             incident.Description = model.Description?.Trim() ?? string.Empty;
-            _context.Update(incident);
-            await _context.SaveChangesAsync();
-            await NotifyDataChangedAsync();
+            try
+            {
+                _context.Update(incident);
+                await _context.SaveChangesAsync();
+                await NotifyDataChangedAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                ModelState.AddModelError(string.Empty, "Báo cáo sự cố vừa được xử lý hoặc cập nhật bởi thao tác khác. Vui lòng tải lại trang.");
+                ApplyEquipmentDetails(model, incident.Equipment);
+                return View(model);
+            }
+            catch (DbUpdateException)
+            {
+                ModelState.AddModelError(string.Empty, "Không thể cập nhật báo cáo sự cố lúc này. Vui lòng thử lại.");
+                ApplyEquipmentDetails(model, incident.Equipment);
+                return View(model);
+            }
 
             TempData["SuccessMessage"] = "Đã cập nhật báo cáo thành công.";
             return RedirectToAction("Details", new { id = incident.IncidentId });
@@ -383,10 +411,23 @@ namespace PRN_Project.Controllers
                 await transaction.CommitAsync();
                 await NotifyDataChangedAsync();
             }
+            catch (DbUpdateConcurrencyException)
+            {
+                await transaction.RollbackAsync();
+                TempData["ErrorMessage"] = "Báo cáo hoặc thiết bị vừa bị thay đổi bởi thao tác khác. Vui lòng tải lại trang.";
+                return RedirectToAction("Details", new { id = incident.IncidentId });
+            }
+            catch (DbUpdateException)
+            {
+                await transaction.RollbackAsync();
+                TempData["ErrorMessage"] = "Không thể hoàn tác báo cáo do dữ liệu đã thay đổi. Vui lòng tải lại trang.";
+                return RedirectToAction("Details", new { id = incident.IncidentId });
+            }
             catch
             {
                 await transaction.RollbackAsync();
-                throw;
+                TempData["ErrorMessage"] = "Có lỗi xảy ra khi hoàn tác báo cáo. Vui lòng thử lại.";
+                return RedirectToAction("Details", new { id = incident.IncidentId });
             }
 
             TempData["SuccessMessage"] = "Đã hoàn tác báo cáo thành công.";
