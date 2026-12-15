@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using PRN_Project.Hubs;
 using PRN_Project.Models;
 
@@ -33,6 +35,36 @@ using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
     var context = services.GetRequiredService<AppDbContext>();
+
+    if (context.Database.IsRelational())
+    {
+        var creator = context.GetService<IRelationalDatabaseCreator>();
+        if (creator.Exists())
+        {
+            context.Database.ExecuteSqlRaw(@"
+                IF OBJECT_ID(N'[Users]', N'U') IS NOT NULL
+                BEGIN
+                    IF OBJECT_ID(N'[__EFMigrationsHistory]', N'U') IS NULL
+                    BEGIN
+                        CREATE TABLE [__EFMigrationsHistory] (
+                            [MigrationId] nvarchar(150) NOT NULL,
+                            [ProductVersion] nvarchar(32) NOT NULL,
+                            CONSTRAINT [PK___EFMigrationsHistory] PRIMARY KEY ([MigrationId])
+                        );
+                    END
+
+                    IF NOT EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = N'20261215122023_InitialCreate')
+                    BEGIN
+                        INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+                        VALUES (N'20261215122023_InitialCreate', N'8.0.0');
+                    END
+                END
+            ");
+        }
+
+        context.Database.Migrate();
+    }
+
     DbSeeder.Seed(context);
 
     // Tự động khôi phục lại Email nội bộ

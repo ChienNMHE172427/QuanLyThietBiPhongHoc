@@ -258,7 +258,10 @@ namespace PRN_Project.Controllers
             var availableStorageEquipments = room.IsActive
                 ? await _context.Equipments
                     .Include(e => e.Category)
-                    .Where(e => e.CurrentRoomId == null && e.IsActive && e.Status == "InUse")
+                    .Where(e => e.CurrentRoomId == null
+                                && e.IsActive
+                                && e.Status == "InUse"
+                                && !_context.IncidentReports.Any(i => i.EquipmentId == e.EquipmentId && (i.Status == "Pending" || i.Status == "InProgress")))
                     .OrderBy(e => e.Category.CategoryName)
                     .ThenBy(e => e.AssetCode)
                     .ToListAsync()
@@ -315,7 +318,8 @@ namespace PRN_Project.Controllers
                     .Where(e => equipmentIds.Contains(e.EquipmentId)
                                 && e.CurrentRoomId == null
                                 && e.IsActive
-                                && e.Status == "InUse")
+                                && e.Status == "InUse"
+                                && !_context.IncidentReports.Any(i => i.EquipmentId == e.EquipmentId && (i.Status == "Pending" || i.Status == "InProgress")))
                     .ToListAsync();
 
                 if (!eligibleEquipments.Any())

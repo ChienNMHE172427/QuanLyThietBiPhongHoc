@@ -1,7 +1,15 @@
+using System.Collections.Generic;
+using Microsoft.AspNetCore.Mvc.Rendering;
+
 namespace PRN_Project.Models;
 
 public class LecturerIncidentHistoryViewModel
 {
+    public string? Search { get; set; }
+    public int? RoomId { get; set; }
+    public string? Status { get; set; }
+    public List<SelectListItem> Rooms { get; set; } = new();
+    public List<SelectListItem> Statuses { get; set; } = new();
     public List<LecturerIncidentHistoryItemViewModel> Incidents { get; set; } = new();
 }
 

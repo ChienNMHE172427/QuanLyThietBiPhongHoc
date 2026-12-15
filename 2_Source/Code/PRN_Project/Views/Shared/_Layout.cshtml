@@ -54,6 +54,11 @@
                         </a>
                     </li>
                     <li>
+                        <a asp-controller="EquipmentRequests" asp-action="Index" class="@(currentController == "EquipmentRequests" ? "active" : "")">
+                            <i class='bx bx-package'></i> Yêu cầu Thiết bị
+                        </a>
+                    </li>
+                    <li>
                         <a asp-controller="TechnicianIncidents" asp-action="Index" class="@(currentController == "TechnicianIncidents" ? "active" : "")">
                             <i class='bx bx-wrench'></i> Sự cố & Bảo trì
                         </a>
@@ -92,6 +97,16 @@
                     <li>
                         <a asp-controller="LecturerRooms" asp-action="Index" class="@(currentController == "LecturerRooms" ? "active" : "")">
                             <i class='bx bx-door-open'></i> Phòng của tôi
+                        </a>
+                    </li>
+                    <li>
+                        <a asp-controller="IncidentReports" asp-action="Index" class="@(currentController == "IncidentReports" ? "active" : "")">
+                            <i class='bx bx-error-circle'></i> Báo cáo sự cố
+                        </a>
+                    </li>
+                    <li>
+                        <a asp-controller="EquipmentRequests" asp-action="Index" class="@(currentController == "EquipmentRequests" ? "active" : "")">
+                            <i class='bx bx-package'></i> Yêu cầu thiết bị
                         </a>
                     </li>
                 }

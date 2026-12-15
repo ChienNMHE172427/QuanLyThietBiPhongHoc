@@ -322,7 +322,8 @@ CREATE TABLE Notifications (
                                 'IncidentReported', 'IncidentResolved',
                                 'PasswordReset', 'WarrantyExpiry',
                                 'DisposalProposed', 'DisposalDecided', 'IncidentAssigned', 'IncidentAccepted',
-                                'TransferProposed', 'TransferApproved', 'TransferRejected'
+                                'TransferProposed', 'TransferApproved', 'TransferRejected',
+                                'EquipmentRequested', 'EquipmentRequestAssigned', 'EquipmentRequestCompleted', 'EquipmentRequestRejected'
                             )),
     IsRead              BIT             NOT NULL DEFAULT 0,
     SentAt              DATETIME2(0)    NOT NULL DEFAULT GETDATE(),
@@ -388,6 +389,34 @@ CREATE TABLE RoomStatusLogs (
     CONSTRAINT FK_RoomStatusLog_ChangedBy FOREIGN KEY (ChangedBy) REFERENCES Users(UserID) ON DELETE NO ACTION ON UPDATE NO ACTION
 );
 
+-- 14. EquipmentRequests (Giảng viên yêu cầu thêm thiết bị cho phòng học)
+CREATE TABLE EquipmentRequests (
+    RequestID       INT             NOT NULL IDENTITY(1,1),
+    RoomID          INT             NOT NULL,
+    CategoryID      INT             NOT NULL,
+    RequestedBy     INT             NOT NULL,
+    ApprovedBy      INT             NULL,
+    AssignedTo      INT             NULL,
+    Quantity        INT             NOT NULL DEFAULT 1
+                        CONSTRAINT CHK_EquipReq_Qty CHECK (Quantity >= 1 AND Quantity <= 20),
+    Reason          NVARCHAR(MAX)   NOT NULL,
+    Status          NVARCHAR(30)    NOT NULL DEFAULT 'Pending'
+                        CONSTRAINT CHK_EquipReq_Status
+                        CHECK (Status IN ('Pending', 'InProgress', 'Completed', 'Rejected')),
+    RequestedAt     DATETIME2(0)    NOT NULL DEFAULT GETDATE(),
+    DecidedAt       DATETIME2(0)    NULL,
+    CompletedAt     DATETIME2(0)    NULL,
+    AdminNote       NVARCHAR(500)   NULL,
+    HandoverNote    NVARCHAR(500)   NULL,
+
+    CONSTRAINT PK_EquipmentRequests PRIMARY KEY (RequestID),
+    CONSTRAINT FK_EquipReq_Room FOREIGN KEY (RoomID) REFERENCES Rooms(RoomID) ON DELETE NO ACTION ON UPDATE NO ACTION,
+    CONSTRAINT FK_EquipReq_Category FOREIGN KEY (CategoryID) REFERENCES EquipmentCategories(CategoryID) ON DELETE NO ACTION ON UPDATE NO ACTION,
+    CONSTRAINT FK_EquipReq_RequestedBy FOREIGN KEY (RequestedBy) REFERENCES Users(UserID) ON DELETE NO ACTION ON UPDATE NO ACTION,
+    CONSTRAINT FK_EquipReq_ApprovedBy FOREIGN KEY (ApprovedBy) REFERENCES Users(UserID) ON DELETE NO ACTION ON UPDATE NO ACTION,
+    CONSTRAINT FK_EquipReq_AssignedTo FOREIGN KEY (AssignedTo) REFERENCES Users(UserID) ON DELETE NO ACTION ON UPDATE NO ACTION
+);
+
 GO
 
 -- ==============================================================================
@@ -444,6 +473,12 @@ CREATE INDEX IX_ResetToken_UserCreated
 CREATE INDEX IX_ResetToken_Expiry
     ON PasswordResetTokens (ExpiresAt)
     WHERE IsUsed = 0;
+
+-- EquipmentRequests
+CREATE INDEX IX_EquipReq_Status      ON EquipmentRequests (Status, RequestedAt DESC);
+CREATE INDEX IX_EquipReq_Room        ON EquipmentRequests (RoomID, Status);
+CREATE INDEX IX_EquipReq_RequestedBy ON EquipmentRequests (RequestedBy, RequestedAt DESC);
+CREATE INDEX IX_EquipReq_AssignedTo  ON EquipmentRequests (AssignedTo, Status);
 
 GO
 
@@ -648,7 +683,8 @@ ADD CONSTRAINT CK_Notifications_Type CHECK (Type IN (
     'IncidentReported', 'IncidentResolved',
     'PasswordReset', 'WarrantyExpiry',
     'DisposalProposed', 'DisposalDecided', 'IncidentAssigned', 'IncidentAccepted',
-    'TransferProposed', 'TransferApproved', 'TransferRejected'
+    'TransferProposed', 'TransferApproved', 'TransferRejected',
+    'EquipmentRequested', 'EquipmentRequestAssigned', 'EquipmentRequestCompleted', 'EquipmentRequestRejected'
 ));
 PRINT 'Added new constraint CK_Notifications_Type';
 GO

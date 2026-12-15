@@ -1,0 +1,72 @@
+@model PRN_Project.Models.CreateEquipmentRequestViewModel
+
+@{
+    ViewData["Title"] = "Tạo yêu cầu thiết bị";
+}
+
+<div class="container py-4">
+    <div class="mb-4">
+        <a asp-action="Index" class="btn btn-link text-decoration-none text-muted p-0 d-inline-flex align-items-center">
+            <i class='bx bx-left-arrow-alt fs-4 me-1'></i> Quay lại danh sách yêu cầu
+        </a>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-8 col-xl-7">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-header bg-primary text-white py-3">
+                    <h5 class="card-title mb-0 fw-bold">
+                        <i class='bx bx-package me-2 align-middle fs-5'></i>Gửi yêu cầu bổ sung thiết bị
+                    </h5>
+                </div>
+                <div class="card-body p-4">
+                    <form asp-action="Create" method="post">
+                        @Html.AntiForgeryToken()
+                        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                        <div class="mb-3">
+                            <label asp-for="RoomId" class="form-label fw-semibold">Phòng học phụ trách <span class="text-danger">*</span></label>
+                            <select asp-for="RoomId" asp-items="Model.Rooms" class="form-select">
+                                <option value="">-- Chọn phòng học --</option>
+                            </select>
+                            <span asp-validation-for="RoomId" class="text-danger small"></span>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-8">
+                                <label asp-for="CategoryId" class="form-label fw-semibold">Loại thiết bị cần <span class="text-danger">*</span></label>
+                                <select asp-for="CategoryId" asp-items="Model.Categories" class="form-select">
+                                    <option value="">-- Chọn loại thiết bị --</option>
+                                </select>
+                                <span asp-validation-for="CategoryId" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-4">
+                                <label asp-for="Quantity" class="form-label fw-semibold">Số lượng <span class="text-danger">*</span></label>
+                                <input asp-for="Quantity" type="number" min="1" max="20" class="form-control" />
+                                <span asp-validation-for="Quantity" class="text-danger small"></span>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label asp-for="Reason" class="form-label fw-semibold">Lý do / Nhu cầu chi tiết <span class="text-danger">*</span></label>
+                            <textarea asp-for="Reason" class="form-control" rows="4" maxlength="1000"
+                                      placeholder="Mô tả rõ thiết bị cần bổ sung và mục đích sử dụng..."></textarea>
+                            <span asp-validation-for="Reason" class="text-danger small"></span>
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+                            <a asp-action="Index" class="btn btn-light border">Hủy</a>
+                            <button type="submit" class="btn btn-primary px-4">
+                                <i class='bx bx-send me-1'></i> Gửi yêu cầu
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
