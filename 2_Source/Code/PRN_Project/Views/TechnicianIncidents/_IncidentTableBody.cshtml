@@ -1,9 +1,13 @@
 @model List<PRN_Project.Models.IncidentReport>
 
+@{
+    var isAdmin = User.IsInRole("Admin");
+}
+
 @if (!Model.Any())
 {
     <tr>
-        <td colspan="6" class="text-center text-muted py-4">
+        <td colspan="7" class="text-center text-muted py-4">
             <i class='bx bx-search-alt-2 fs-2 d-block mb-2'></i>
             Không tìm thấy báo cáo sự cố nào.
         </td>
@@ -32,16 +36,49 @@ else
                 @switch (item.Status)
                 {
                     case "Pending":
-                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-2.5 py-1.5"><i class='bx bx-time-five me-1'></i>Chờ tiếp nhận</span>
+                        if (item.AssignedTo == null)
+                        {
+                            <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-2.5 py-1.5">
+                                <i class='bx bx-time-five me-1'></i>Chờ phân công
+                            </span>
+                            if (item.IsOverdue)
+                            {
+                                <div><span class="badge bg-danger mt-1">Quá hạn thu hồi</span></div>
+                            }
+                        }
+                        else
+                        {
+                            <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-2.5 py-1.5">
+                                <i class='bx bx-hourglass me-1'></i>@(isAdmin ? "Chờ KTV nhận" : "Chờ tiếp nhận")
+                            </span>
+                            if (isAdmin && item.AssignedToNavigation != null)
+                            {
+                                <small class="text-muted d-block mt-1">@item.AssignedToNavigation.FullName</small>
+                            }
+                            if (item.DueDate.HasValue)
+                            {
+                                <small class="text-danger d-block"><i class='bx bx-alarm'></i> Hạn: @item.DueDate.Value.ToString("HH:mm dd/MM")</small>
+                            }
+                        }
                         break;
                     case "InProgress":
-                        <span class="badge bg-info-subtle text-info border border-info-subtle px-2.5 py-1.5"><i class='bx bx-play-circle me-1'></i>Đang sửa chữa</span>
+                        <span class="badge bg-info-subtle text-info border border-info-subtle px-2.5 py-1.5">
+                            <i class='bx bx-play-circle me-1'></i>Đang sửa chữa
+                        </span>
+                        if (isAdmin && item.AssignedToNavigation != null)
+                        {
+                            <small class="text-muted d-block mt-1">@item.AssignedToNavigation.FullName</small>
+                        }
                         break;
                     case "Resolved":
-                        <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5"><i class='bx bx-check-circle me-1'></i>Đã giải quyết</span>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5">
+                            <i class='bx bx-check-circle me-1'></i>Đã giải quyết
+                        </span>
                         break;
                     case "Cancelled":
-                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2.5 py-1.5"><i class='bx bx-x-circle me-1'></i>Đã hủy</span>
+                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2.5 py-1.5">
+                            <i class='bx bx-x-circle me-1'></i>Đã hủy
+                        </span>
                         break;
                     default:
                         <span class="badge bg-light text-dark border px-2.5 py-1.5">@item.Status</span>
@@ -53,27 +90,42 @@ else
                 <small class="text-muted d-block">@item.ReportedAt.ToString("dd/MM/yyyy HH:mm")</small>
             </td>
             <td class="text-end">
-                <a asp-action="Details" asp-route-id="@item.IncidentId" class="btn btn-sm btn-outline-primary px-3">
-                    @if (item.Status == "Pending")
+                @if (isAdmin)
+                {
+                    if (item.Status == "Pending" && item.AssignedTo == null)
                     {
-                        if (User.IsInRole("Admin"))
-                        {
-                            <i class='bx bx-user-plus me-1 align-middle'></i> <span>Phân công</span>
-                        }
-                        else
-                        {
-                            <i class='bx bx-check-double me-1 align-middle'></i> <span>Tiếp nhận</span>
-                        }
-                    }
-                    else if (item.Status == "Resolved" || item.Status == "Cancelled")
-                    {
-                        <i class='bx bx-info-circle me-1 align-middle'></i> <span>Chi tiết</span>
+                        <a asp-action="Details" asp-route-id="@item.IncidentId" class="btn btn-sm btn-primary px-3 text-nowrap">
+                            <i class='bx bx-user-plus me-1 align-middle'></i>Phân công
+                        </a>
                     }
                     else
                     {
-                        <i class='bx bx-wrench me-1 align-middle'></i> <span>Xử lý</span>
+                        <a asp-action="Details" asp-route-id="@item.IncidentId" class="btn btn-sm btn-outline-secondary px-3 text-nowrap">
+                            <i class='bx bx-info-circle me-1 align-middle'></i>Chi tiết
+                        </a>
                     }
-                </a>
+                }
+                else
+                {
+                    if (item.Status == "Pending")
+                    {
+                        <a asp-action="Details" asp-route-id="@item.IncidentId" class="btn btn-sm btn-outline-primary px-3 text-nowrap">
+                            <i class='bx bx-check-double me-1 align-middle'></i>Tiếp nhận
+                        </a>
+                    }
+                    else if (item.Status == "InProgress")
+                    {
+                        <a asp-action="Details" asp-route-id="@item.IncidentId" class="btn btn-sm btn-outline-primary px-3 text-nowrap">
+                            <i class='bx bx-wrench me-1 align-middle'></i>Xử lý
+                        </a>
+                    }
+                    else
+                    {
+                        <a asp-action="Details" asp-route-id="@item.IncidentId" class="btn btn-sm btn-outline-secondary px-3 text-nowrap">
+                            <i class='bx bx-info-circle me-1 align-middle'></i>Chi tiết
+                        </a>
+                    }
+                }
             </td>
         </tr>
     }

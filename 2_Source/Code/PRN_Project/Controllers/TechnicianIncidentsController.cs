@@ -6,7 +6,10 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using PRN_Project.Helpers;
+using PRN_Project.Hubs;
 using PRN_Project.Models;
 
 namespace PRN_Project.Controllers
@@ -15,16 +18,23 @@ namespace PRN_Project.Controllers
     public class TechnicianIncidentsController : Controller
     {
         private readonly AppDbContext _context;
+        private readonly IHubContext<CemsHub>? _hubContext;
 
-        public TechnicianIncidentsController(AppDbContext context)
+        public TechnicianIncidentsController(AppDbContext context, IHubContext<CemsHub>? hubContext = null)
         {
             _context = context;
+            _hubContext = hubContext;
         }
+
+        private Task NotifyDataChangedAsync() =>
+            _hubContext != null ? _hubContext.Clients.All.SendAsync("DataChanged") : Task.CompletedTask;
 
         // GET: TechnicianIncidents
         [HttpGet]
         public async Task<IActionResult> Index(string? search, string? status, int? roomId, int page = 1)
         {
+            await IncidentAssignmentHelper.CheckAndRevokeOverdueIncidentsAsync(_context, _hubContext);
+
             var query = _context.IncidentReports
                 .Include(i => i.Equipment)
                 .Include(i => i.Room)
@@ -112,6 +122,8 @@ namespace PRN_Project.Controllers
         [HttpGet]
         public async Task<IActionResult> Details(int id)
         {
+            await IncidentAssignmentHelper.CheckAndRevokeOverdueIncidentsAsync(_context, _hubContext);
+
             var incident = await _context.IncidentReports
                 .Include(i => i.Equipment)
                     .ThenInclude(e => e.Category)
@@ -128,12 +140,22 @@ namespace PRN_Project.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            if (User.IsInRole("Admin") && incident.Status == "Pending")
+            var currentUserId = GetCurrentUserId();
+            if (User.IsInRole("Technician") && !User.IsInRole("Admin"))
             {
-                // Retrieve busy technicians who are currently handling an InProgress incident
+                if (currentUserId == null || incident.AssignedTo != currentUserId.Value)
+                {
+                    TempData["ErrorMessage"] = "Bạn không có quyền xem hoặc xử lý sự cố này (chỉ kỹ thuật viên được phân công mới được truy cập).";
+                    return RedirectToAction(nameof(Index));
+                }
+            }
+
+            if (User.IsInRole("Admin") && incident.Status == "Pending" && incident.AssignedTo == null)
+            {
+                // Retrieve busy technicians who currently have a Pending or InProgress incident
                 var busyTechnicianIds = await _context.IncidentReports
-                    .Where(i => i.Status == "InProgress" && i.AssignedTo != null)
-                    .Select(i => i.AssignedTo.Value)
+                    .Where(i => (i.Status == "InProgress" || i.Status == "Pending") && i.AssignedTo != null)
+                    .Select(i => i.AssignedTo!.Value)
                     .Distinct()
                     .ToListAsync();
 
@@ -157,6 +179,7 @@ namespace PRN_Project.Controllers
         // POST: TechnicianIncidents/Accept/5
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Technician")]
         public async Task<IActionResult> Accept(int id)
         {
             var userId = GetCurrentUserId();
@@ -164,6 +187,8 @@ namespace PRN_Project.Controllers
             {
                 return RedirectToAction("Login", "Auth");
             }
+
+            await IncidentAssignmentHelper.CheckAndRevokeOverdueIncidentsAsync(_context, _hubContext);
 
             var incident = await _context.IncidentReports
                 .Include(i => i.Room)
@@ -182,8 +207,16 @@ namespace PRN_Project.Controllers
                 return RedirectToAction(nameof(Details), new { id = incident.IncidentId });
             }
 
+            if (incident.AssignedTo != userId.Value)
+            {
+                TempData["ErrorMessage"] = "Sự cố này đã quá hạn tiếp nhận và bị hệ thống thu hồi, hoặc không được phân công cho bạn.";
+                return RedirectToAction(nameof(Index));
+            }
+
             incident.Status = "InProgress";
             incident.AssignedTo = userId.Value;
+            incident.DueDate = null;
+            incident.IsOverdue = false;
 
             // Lấy thông tin KTV để báo cho Admin
             var technician = await _context.Users.FindAsync(userId.Value);
@@ -205,6 +238,7 @@ namespace PRN_Project.Controllers
             }
 
             await _context.SaveChangesAsync();
+            await NotifyDataChangedAsync();
 
             TempData["SuccessMessage"] = "Đã tiếp nhận sự cố. Vui lòng tiến hành kiểm tra thiết bị.";
             return RedirectToAction(nameof(Details), new { id = incident.IncidentId });
@@ -214,8 +248,13 @@ namespace PRN_Project.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Admin")]
-        public async Task<IActionResult> Assign(int id, int technicianId)
+        public async Task<IActionResult> Assign(int id, int technicianId, int timeoutMinutes = IncidentAssignmentHelper.DefaultAcceptMinutes)
         {
+            if (timeoutMinutes < 1 || timeoutMinutes > 1440)
+            {
+                timeoutMinutes = IncidentAssignmentHelper.DefaultAcceptMinutes;
+            }
+
             var incident = await _context.IncidentReports.FindAsync(id);
             if (incident == null)
             {
@@ -229,6 +268,12 @@ namespace PRN_Project.Controllers
                 return RedirectToAction(nameof(Details), new { id = incident.IncidentId });
             }
 
+            if (incident.AssignedTo != null)
+            {
+                TempData["WarningMessage"] = "Sự cố này đã được phân công và đang chờ kỹ thuật viên tiếp nhận.";
+                return RedirectToAction(nameof(Details), new { id = incident.IncidentId });
+            }
+
             var technician = await _context.Users.FirstOrDefaultAsync(u => u.UserId == technicianId && u.IsActive && u.Role == "Technician");
             if (technician == null)
             {
@@ -236,8 +281,11 @@ namespace PRN_Project.Controllers
                 return RedirectToAction(nameof(Details), new { id = incident.IncidentId });
             }
 
-            // Assign the technician, keep status Pending
+            // Assign the technician, keep status Pending and set acceptance deadline
+            var dueDate = DateTime.Now.AddMinutes(timeoutMinutes);
             incident.AssignedTo = technicianId;
+            incident.DueDate = dueDate;
+            incident.IsOverdue = false;
             await _context.SaveChangesAsync();
 
             // Send notification
@@ -245,7 +293,7 @@ namespace PRN_Project.Controllers
             {
                 RecipientId = technicianId,
                 Title = "Phân công xử lý sự cố mới",
-                Message = $"Bạn đã được phân công xử lý sự cố INC-#{incident.IncidentId}. Vui lòng kiểm tra và tiếp nhận yêu cầu.",
+                Message = $"Bạn đã được phân công xử lý sự cố INC-#{incident.IncidentId}. Vui lòng tiếp nhận trước {dueDate:HH:mm dd/MM/yyyy} ({timeoutMinutes} phút).",
                 Type = "IncidentAssigned",
                 IsRead = false,
                 SentAt = DateTime.Now,
@@ -254,14 +302,61 @@ namespace PRN_Project.Controllers
             });
 
             await _context.SaveChangesAsync();
+            await NotifyDataChangedAsync();
 
-            TempData["SuccessMessage"] = $"Đã phân công sự cố cho {technician.FullName} thành công.";
+            TempData["SuccessMessage"] = $"Đã phân công sự cố cho {technician.FullName} thành công (hạn tiếp nhận: {timeoutMinutes} phút).";
+            return RedirectToAction(nameof(Details), new { id = incident.IncidentId });
+        }
+
+        // POST: TechnicianIncidents/Revoke/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> Revoke(int id)
+        {
+            var incident = await _context.IncidentReports
+                .Include(i => i.Room)
+                .FirstOrDefaultAsync(i => i.IncidentId == id);
+
+            if (incident == null)
+            {
+                TempData["ErrorMessage"] = "Không tìm thấy báo cáo sự cố.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (incident.Status != "Pending" || incident.AssignedTo == null)
+            {
+                TempData["WarningMessage"] = "Chỉ có thể thu hồi sự cố đang chờ kỹ thuật viên tiếp nhận.";
+                return RedirectToAction(nameof(Details), new { id = incident.IncidentId });
+            }
+
+            var oldTechId = incident.AssignedTo.Value;
+            incident.AssignedTo = null;
+            incident.DueDate = null;
+
+            _context.Notifications.Add(new Notification
+            {
+                RecipientId = oldTechId,
+                Title = "Admin đã thu hồi phân công sự cố",
+                Message = $"Phân công sự cố INC-#{incident.IncidentId} (phòng {incident.Room.RoomCode}) đã được Admin thu hồi để phân công lại.",
+                Type = "IncidentAssigned",
+                IsRead = false,
+                SentAt = DateTime.Now,
+                RelatedEntityType = "IncidentReport",
+                RelatedEntityId = incident.IncidentId
+            });
+
+            await _context.SaveChangesAsync();
+            await NotifyDataChangedAsync();
+
+            TempData["SuccessMessage"] = $"Đã thu hồi phân công sự cố INC-#{incident.IncidentId}. Bạn có thể phân công cho kỹ thuật viên khác.";
             return RedirectToAction(nameof(Details), new { id = incident.IncidentId });
         }
 
         // POST: TechnicianIncidents/Resolve/5
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Technician")]
         public async Task<IActionResult> Resolve(int id, string resolutionNote)
         {
             var userId = GetCurrentUserId();
@@ -284,6 +379,12 @@ namespace PRN_Project.Controllers
             if (incident == null)
             {
                 TempData["ErrorMessage"] = "Không tìm thấy báo cáo sự cố.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (incident.AssignedTo != userId.Value)
+            {
+                TempData["ErrorMessage"] = "Bạn không có quyền hoàn thành sự cố này vì bạn không phải kỹ thuật viên được phân công.";
                 return RedirectToAction(nameof(Index));
             }
 
@@ -354,6 +455,7 @@ namespace PRN_Project.Controllers
 
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
+                await NotifyDataChangedAsync();
             }
             catch (Exception)
             {
@@ -456,16 +558,19 @@ namespace PRN_Project.Controllers
             }
 
             int techIndex = 0;
+            var groupDueDate = DateTime.Now.AddMinutes(IncidentAssignmentHelper.DefaultAcceptMinutes);
             foreach (var incident in incidents)
             {
                 var assignedTechId = validTechIds[techIndex];
                 incident.AssignedTo = assignedTechId;
+                incident.DueDate = groupDueDate;
+                incident.IsOverdue = false;
                 
                 _context.Notifications.Add(new Notification
                 {
                     RecipientId = assignedTechId,
                     Title = "Phân công xử lý sự cố (Nhóm)",
-                    Message = $"Bạn đã được phân công xử lý sự cố INC-#{incident.IncidentId} (Nằm trong nhóm sự cố cùng phòng). Vui lòng kiểm tra và tiếp nhận yêu cầu.",
+                    Message = $"Bạn đã được phân công xử lý sự cố INC-#{incident.IncidentId} (Nằm trong nhóm sự cố cùng phòng). Vui lòng tiếp nhận trước {groupDueDate:HH:mm dd/MM/yyyy}.",
                     Type = "IncidentAssigned",
                     IsRead = false,
                     SentAt = DateTime.Now,
@@ -478,6 +583,7 @@ namespace PRN_Project.Controllers
             }
 
             await _context.SaveChangesAsync();
+            await NotifyDataChangedAsync();
 
             TempData["SuccessMessage"] = $"Đã phân công thành công {incidents.Count} sự cố cho {validTechIds.Count} kỹ thuật viên.";
             return RedirectToAction(nameof(GroupedIncidents));

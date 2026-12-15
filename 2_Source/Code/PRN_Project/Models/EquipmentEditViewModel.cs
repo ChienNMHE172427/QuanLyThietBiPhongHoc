@@ -1,66 +1,47 @@
-using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace PRN_Project.Models
 {
-    public class EquipmentEditViewModel : IValidatableObject
+    public class EquipmentEditViewModel
     {
         [Required]
         public int EquipmentId { get; set; }
 
-        [Display(Name = "Mã tài sản (Asset Code)")]
-        public string AssetCode { get; set; } = null!;
+        // Các thông tin cố định — chỉ hiển thị, không cho sửa tay từ form Edit
+        [Display(Name = "Mã tài sản")]
+        public string AssetCode { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Tên thiết bị là bắt buộc.")]
+        [Display(Name = "Loại thiết bị")]
+        public string CategoryName { get; set; } = string.Empty;
+
+        [Display(Name = "Trạng thái")]
+        public string Status { get; set; } = string.Empty;
+
+        public string StatusDisplayText => Status switch
+        {
+            "InUse" => "Đang sử dụng",
+            "PendingRepair" => "Chờ sửa chữa",
+            "UnderMaintenance" => "Đang bảo trì ngoài",
+            "ProposedDisposal" => "Đề xuất thanh lý",
+            "Disposed" => "Đã thanh lý",
+            _ => Status
+        };
+
+        // Các thông tin được phép chỉnh sửa
+        [Required(ErrorMessage = "Vui lòng nhập tên thiết bị.")]
         [StringLength(150, ErrorMessage = "Tên thiết bị không được vượt quá 150 ký tự.")]
         [Display(Name = "Tên thiết bị")]
         public string EquipmentName { get; set; } = null!;
 
-        [Required(ErrorMessage = "Loại thiết bị là bắt buộc.")]
-        [Display(Name = "Loại thiết bị")]
-        public int CategoryId { get; set; }
-
         [StringLength(100, ErrorMessage = "Số Serial không được vượt quá 100 ký tự.")]
-        [Display(Name = "Số Serial")]
+        [Display(Name = "Số Serial (S/N)")]
         public string? SerialNumber { get; set; }
 
-        [StringLength(150, ErrorMessage = "Nhà sản xuất không được vượt quá 150 ký tự.")]
-        [Display(Name = "Nhà sản xuất")]
+        [StringLength(150, ErrorMessage = "Hãng sản xuất không được vượt quá 150 ký tự.")]
+        [Display(Name = "Hãng sản xuất")]
         public string? Manufacturer { get; set; }
-
-        [StringLength(150, ErrorMessage = "Nhà cung cấp không được vượt quá 150 ký tự.")]
-        [Display(Name = "Nhà cung cấp")]
-        public string? Supplier { get; set; }
-
-        [Display(Name = "Ngày mua")]
-        public DateOnly? PurchaseDate { get; set; }
-
-        [Display(Name = "Ngày hết hạn bảo hành")]
-        public DateOnly? WarrantyExpiry { get; set; }
-
-        [Required(ErrorMessage = "Trạng thái thiết bị là bắt buộc.")]
-        [Display(Name = "Trạng thái")]
-        public string Status { get; set; } = null!;
 
         [Display(Name = "Ghi chú")]
         public string? Notes { get; set; }
-
-        public List<SelectListItem> Categories { get; set; } = new();
-        public List<SelectListItem> Statuses { get; set; } = new();
-
-        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
-        {
-            if (PurchaseDate.HasValue && PurchaseDate.Value > DateOnly.FromDateTime(DateTime.Today))
-            {
-                yield return new ValidationResult("Ngày mua không được lớn hơn ngày hiện tại.", new[] { nameof(PurchaseDate) });
-            }
-
-            if (PurchaseDate.HasValue && WarrantyExpiry.HasValue && WarrantyExpiry.Value <= PurchaseDate.Value)
-            {
-                yield return new ValidationResult("Hạn bảo hành bắt buộc phải sau ngày mua.", new[] { nameof(WarrantyExpiry) });
-            }
-        }
     }
 }

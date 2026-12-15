@@ -3,7 +3,7 @@
 @if (!Model.Any())
 {
     <tr>
-        <td colspan="7" class="text-center text-muted py-4">
+        <td colspan="6" class="text-center text-muted py-4">
             <i class='bx bx-search-alt-2 fs-2 d-block mb-2'></i>
             Không tìm thấy thiết bị nào khớp với điều kiện lọc.
         </td>
@@ -41,7 +41,6 @@ else
                         break;
                 }
             </td>
-            <td>@(item.WarrantyExpiry?.ToString("dd/MM/yyyy") ?? "Không có")</td>
             <td class="text-end">
                 <div class="btn-group">
                     <a asp-action="Details" asp-route-id="@item.EquipmentId" class="btn btn-sm btn-outline-info me-1" title="Xem lịch sử & Chi tiết">

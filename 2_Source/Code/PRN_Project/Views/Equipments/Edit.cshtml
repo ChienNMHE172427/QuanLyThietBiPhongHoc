@@ -4,118 +4,89 @@
     ViewData["Title"] = $"Chỉnh sửa {Model.AssetCode}";
 }
 
-<div class="container py-4">
-    <!-- Breadcrumb & Back -->
-    <div class="mb-4">
+<div class="container py-3">
+    <div class="mb-3">
         <a asp-action="Index" class="btn btn-link text-decoration-none text-muted p-0 d-inline-flex align-items-center">
             <i class='bx bx-left-arrow-alt fs-4 me-1'></i> Quay lại danh sách thiết bị
         </a>
     </div>
 
     <div class="row justify-content-center">
-        <div class="col-lg-10 col-xl-8">
+        <div class="col-lg-9 col-xl-8">
             <div class="card border-0 shadow-sm rounded-3">
-                <div class="card-header bg-primary text-white py-3">
+                <div class="card-header bg-primary text-white py-3 d-flex align-items-center justify-content-between">
                     <h5 class="card-title mb-0 fw-bold">
-                        <i class='bx bx-edit-alt me-2 align-middle fs-5'></i>Chỉnh sửa thông tin thiết bị: @Model.AssetCode
+                        <i class='bx bx-edit-alt me-2 align-middle'></i>Chỉnh sửa thông tin thiết bị
                     </h5>
+                    <span class="badge bg-white text-primary fw-semibold">@Model.AssetCode</span>
                 </div>
+
                 <div class="card-body p-4">
                     <form asp-action="Edit" method="post">
                         @Html.AntiForgeryToken()
                         <input type="hidden" asp-for="EquipmentId" />
-                        <input type="hidden" asp-for="AssetCode" />
 
-                        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small mb-3"></div>
 
+                        <!-- Phần 1: Thông tin cố định (chỉ xem, không chỉnh sửa tay) -->
+                        <div class="p-3 bg-light rounded-3 border mb-4">
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold text-muted small mb-1">
+                                        <i class='bx bx-lock-alt me-1'></i>Mã tài sản
+                                    </label>
+                                    <input type="text" class="form-control bg-white text-muted" value="@Model.AssetCode" disabled readonly />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold text-muted small mb-1">
+                                        <i class='bx bx-lock-alt me-1'></i>Loại thiết bị
+                                    </label>
+                                    <input type="text" class="form-control bg-white text-muted" value="@Model.CategoryName" disabled readonly />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold text-muted small mb-1">
+                                        <i class='bx bx-lock-alt me-1'></i>Trạng thái hiện tại
+                                    </label>
+                                    <input type="text" class="form-control bg-white text-muted fw-medium" value="@Model.StatusDisplayText" disabled readonly />
+                                </div>
+                            </div>
+                            <small class="text-muted d-block mt-2">
+                                <i class='bx bx-info-circle me-1'></i>Thông tin định danh được cố định; trạng thái tự động cập nhật theo luồng sự cố và thanh lý.
+                            </small>
+                        </div>
+
+                        <!-- Phần 2: Thông tin được phép chỉnh sửa -->
                         <div class="row g-3">
-                            <!-- Asset Code (Read Only) -->
-                            <div class="col-md-6">
-                                <label asp-for="AssetCode" class="form-label fw-semibold text-dark">Mã tài sản (Asset Code)</label>
-                                <input class="form-control bg-light" value="@Model.AssetCode" disabled readonly />
-                                <small class="text-muted d-block mt-1"><i class='bx bx-lock-alt me-1'></i>Mã tài sản cố định duy nhất và không thể thay đổi sau khi tạo.</small>
-                            </div>
-
-                            <!-- Name -->
-                            <div class="col-md-6">
+                            <div class="col-12">
                                 <label asp-for="EquipmentName" class="form-label fw-semibold text-dark">Tên thiết bị <span class="text-danger">*</span></label>
-                                <input asp-for="EquipmentName" class="form-control" />
-                                <span asp-validation-for="EquipmentName" class="text-danger"></span>
-                                <small class="text-muted d-block mt-1"><i class='bx bx-info-circle me-1'></i>Nhập tên gọi rõ ràng, cụ thể (ví dụ: Laptop Dell Latitude 5420). Tối đa 150 ký tự.</small>
+                                <input asp-for="EquipmentName" class="form-control" placeholder="VD: Máy chiếu BenQ MW560" />
+                                <span asp-validation-for="EquipmentName" class="text-danger small"></span>
                             </div>
 
-                            <!-- Category -->
-                            <div class="col-md-6">
-                                <label asp-for="CategoryId" class="form-label fw-semibold text-dark">Loại thiết bị <span class="text-danger">*</span></label>
-                                <select asp-for="CategoryId" asp-items="Model.Categories" class="form-select">
-                                    <option value="">-- Chọn Loại thiết bị --</option>
-                                </select>
-                                <span asp-validation-for="CategoryId" class="text-danger"></span>
-                                <small class="text-muted d-block mt-1"><i class='bx bx-info-circle me-1'></i>Chọn nhóm danh mục tương ứng để phân loại thiết bị.</small>
-                            </div>
-
-                            <!-- Status -->
-                            <div class="col-md-6">
-                                <label asp-for="Status" class="form-label fw-semibold text-dark">Trạng thái <span class="text-danger">*</span></label>
-                                <select asp-for="Status" asp-items="Model.Statuses" class="form-select">
-                                    <option value="">-- Chọn trạng thái --</option>
-                                </select>
-                                <span asp-validation-for="Status" class="text-danger"></span>
-                                <small class="text-muted d-block mt-1"><i class='bx bx-info-circle me-1'></i>Lưu ý: Mọi thay đổi trạng thái sẽ được lưu vết lịch sử tự động.</small>
-                            </div>
-
-                            <!-- Serial Number -->
-                            <div class="col-md-6">
-                                <label asp-for="SerialNumber" class="form-label fw-semibold text-dark">Số Serial (S/N)</label>
-                                <input asp-for="SerialNumber" class="form-control" />
-                                <span asp-validation-for="SerialNumber" class="text-danger"></span>
-                                <small class="text-muted d-block mt-1"><i class='bx bx-info-circle me-1'></i>Mã định danh phần cứng của thiết bị do nhà sản xuất cung cấp. Tối đa 100 ký tự.</small>
-                            </div>
-
-                            <!-- Manufacturer -->
                             <div class="col-md-6">
                                 <label asp-for="Manufacturer" class="form-label fw-semibold text-dark">Hãng sản xuất</label>
-                                <input asp-for="Manufacturer" class="form-control" />
-                                <span asp-validation-for="Manufacturer" class="text-danger"></span>
-                                <small class="text-muted d-block mt-1"><i class='bx bx-info-circle me-1'></i>Tên thương hiệu sản xuất thiết bị. Tối đa 150 ký tự.</small>
+                                <input asp-for="Manufacturer" class="form-control" placeholder="VD: Epson, Dell, Sony..." />
+                                <span asp-validation-for="Manufacturer" class="text-danger small"></span>
                             </div>
 
-                            <!-- Supplier -->
                             <div class="col-md-6">
-                                <label asp-for="Supplier" class="form-label fw-semibold text-dark">Nhà cung cấp</label>
-                                <input asp-for="Supplier" class="form-control" />
-                                <span asp-validation-for="Supplier" class="text-danger"></span>
-                                <small class="text-muted d-block mt-1"><i class='bx bx-info-circle me-1'></i>Đơn vị/Cửa hàng cung ứng thiết bị. Tối đa 150 ký tự.</small>
+                                <label asp-for="SerialNumber" class="form-label fw-semibold text-dark">Số Serial (S/N)</label>
+                                <input asp-for="SerialNumber" class="form-control" placeholder="Nhập số Serial (nếu có)" />
+                                <span asp-validation-for="SerialNumber" class="text-danger small"></span>
                             </div>
 
-                            <!-- Purchase Date -->
-                            <div class="col-md-6">
-                                <label asp-for="PurchaseDate" class="form-label fw-semibold text-dark">Ngày mua</label>
-                                <input asp-for="PurchaseDate" type="date" class="form-control" />
-                                <span asp-validation-for="PurchaseDate" class="text-danger"></span>
-                                <small class="text-muted d-block mt-1"><i class='bx bx-info-circle me-1'></i>Ngày hóa đơn hoặc ngày nhập kho thiết bị.</small>
-                            </div>
-
-                            <!-- Warranty Expiry -->
-                            <div class="col-md-6">
-                                <label asp-for="WarrantyExpiry" class="form-label fw-semibold text-dark">Hạn bảo hành</label>
-                                <input asp-for="WarrantyExpiry" type="date" class="form-control" />
-                                <span asp-validation-for="WarrantyExpiry" class="text-danger"></span>
-                                <small class="text-muted d-block mt-1"><i class='bx bx-info-circle me-1'></i>Ngày hết hạn bảo hành của thiết bị (thường sau ngày mua).</small>
-                            </div>
-
-                            <!-- Notes -->
                             <div class="col-12">
-                                <label asp-for="Notes" class="form-label fw-semibold text-dark">Ghi chú thêm</label>
-                                <textarea asp-for="Notes" class="form-control" rows="3"></textarea>
-                                <span asp-validation-for="Notes" class="text-danger"></span>
-                                <small class="text-muted d-block mt-1"><i class='bx bx-info-circle me-1'></i>Mô tả cấu hình, tình trạng hoặc thông tin lưu ý đặc biệt.</small>
+                                <label asp-for="Notes" class="form-label fw-semibold text-dark">Ghi chú</label>
+                                <textarea asp-for="Notes" class="form-control" rows="2" placeholder="Cấu hình, phụ kiện đi kèm hoặc lưu ý thêm (không bắt buộc)..."></textarea>
+                                <span asp-validation-for="Notes" class="text-danger small"></span>
                             </div>
                         </div>
 
                         <div class="mt-4 pt-3 border-top d-flex justify-content-end gap-2">
-                            <a asp-action="Index" class="btn btn-light border">Hủy bỏ</a>
-                            <button type="submit" class="btn btn-primary px-4 shadow-sm">Lưu thay đổi</button>
+                            <a asp-action="Index" class="btn btn-light border px-4">Hủy</a>
+                            <button type="submit" class="btn btn-primary px-4 shadow-sm">
+                                <i class='bx bx-save me-1'></i>Lưu thay đổi
+                            </button>
                         </div>
                     </form>
                 </div>

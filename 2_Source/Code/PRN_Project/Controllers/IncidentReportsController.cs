@@ -2,7 +2,9 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using PRN_Project.Hubs;
 using PRN_Project.Models;
 
 namespace PRN_Project.Controllers
@@ -15,11 +17,16 @@ namespace PRN_Project.Controllers
         private const string IncidentStatusPending = "Pending";
 
         private readonly AppDbContext _context;
+        private readonly IHubContext<CemsHub>? _hubContext;
 
-        public IncidentReportsController(AppDbContext context)
+        public IncidentReportsController(AppDbContext context, IHubContext<CemsHub>? hubContext = null)
         {
             _context = context;
+            _hubContext = hubContext;
         }
+
+        private Task NotifyDataChangedAsync() =>
+            _hubContext != null ? _hubContext.Clients.All.SendAsync("DataChanged") : Task.CompletedTask;
 
         [HttpGet]
         public async Task<IActionResult> Index(string? search, int? roomId, string? status)
@@ -232,6 +239,7 @@ namespace PRN_Project.Controllers
                 AddAdminNotifications(incident, equipment);
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
+                await NotifyDataChangedAsync();
             }
             catch
             {
@@ -314,6 +322,7 @@ namespace PRN_Project.Controllers
             incident.Description = model.Description?.Trim() ?? string.Empty;
             _context.Update(incident);
             await _context.SaveChangesAsync();
+            await NotifyDataChangedAsync();
 
             TempData["SuccessMessage"] = "Đã cập nhật báo cáo thành công.";
             return RedirectToAction("Details", new { id = incident.IncidentId });
@@ -372,6 +381,7 @@ namespace PRN_Project.Controllers
 
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
+                await NotifyDataChangedAsync();
             }
             catch
             {
