@@ -48,10 +48,7 @@ namespace PRN_Project.Models
 
         public string? FullName { get; set; } // Chỉ để hiển thị, không post lại
 
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Vui lòng nhập Email")]
-        [System.ComponentModel.DataAnnotations.EmailAddress(ErrorMessage = "Email không hợp lệ")]
-        [System.ComponentModel.DataAnnotations.RegularExpression(@"^[\w\.-]+@gmail\.com$", ErrorMessage = "Email bắt buộc phải có đuôi là @gmail.com")]
-        public string Email { get; set; } = null!;
+        public string? Email { get; set; } // Chỉ để hiển thị tiêu đề, không cho sửa Email khi Edit
 
         [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Vui lòng chọn Vai trò")]
         public string Role { get; set; } = null!;

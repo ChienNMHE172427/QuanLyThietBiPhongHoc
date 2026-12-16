@@ -264,6 +264,19 @@ namespace PRN_Project.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            // Chặn gửi trùng: phòng này đã có yêu cầu cùng loại thiết bị đang chờ duyệt
+            var duplicate = await _context.EquipmentRequests
+                .FirstOrDefaultAsync(r => r.RoomId == model.RoomId && r.CategoryId == model.CategoryId && r.Status == "Pending");
+            if (duplicate != null)
+            {
+                TempData["ErrorMessage"] = $"Phòng {room.RoomCode} đã có yêu cầu {category.CategoryName} đang chờ duyệt (#REQ-{duplicate.RequestId}). Vui lòng chỉnh sửa yêu cầu cũ thay vì gửi mới.";
+                if (!string.IsNullOrEmpty(returnToRoom))
+                {
+                    return RedirectToAction("Index", "LecturerRooms", new { roomId = model.RoomId });
+                }
+                return RedirectToAction(nameof(Index));
+            }
+
             var now = DateTime.Now;
             var request = new EquipmentRequest
             {
@@ -404,6 +417,17 @@ namespace PRN_Project.Controllers
 
             if (!ModelState.IsValid)
             {
+                model.Rooms = await GetLecturerRoomSelectList(userId.Value);
+                model.Categories = await GetCategorySelectList();
+                return View(model);
+            }
+
+            // Chặn sửa thành yêu cầu trùng với một yêu cầu khác đang chờ duyệt
+            var duplicateExists = await _context.EquipmentRequests
+                .AnyAsync(r => r.RequestId != request.RequestId && r.RoomId == model.RoomId && r.CategoryId == model.CategoryId && r.Status == "Pending");
+            if (duplicateExists)
+            {
+                ModelState.AddModelError(nameof(model.CategoryId), "Phòng này đã có một yêu cầu khác cùng loại thiết bị đang chờ duyệt.");
                 model.Rooms = await GetLecturerRoomSelectList(userId.Value);
                 model.Categories = await GetCategorySelectList();
                 return View(model);
@@ -670,7 +694,11 @@ namespace PRN_Project.Controllers
                     trimmedAdminNote = trimmedAdminNote.Substring(0, 500);
                 }
 
-                var handoverNoteText = $"Đã cấp phát/điều chuyển thiết bị: {assetCodes}";
+                // Ghi rõ số lượng đã cấp / số lượng yêu cầu (trường hợp cấp thiếu)
+                var quantityText = $"{selectedEquipments.Count}/{request.Quantity}";
+                var isPartial = selectedEquipments.Count < request.Quantity;
+
+                var handoverNoteText = $"Đã cấp {quantityText} thiết bị: {assetCodes}";
                 if (handoverNoteText.Length > 500)
                 {
                     handoverNoteText = handoverNoteText.Substring(0, 497) + "...";
@@ -687,8 +715,10 @@ namespace PRN_Project.Controllers
                 _context.Notifications.Add(new Notification
                 {
                     RecipientId = request.RequestedBy,
-                    Title = "Yêu cầu thiết bị đã được cấp phát",
-                    Message = $"Phòng {request.Room.RoomCode} đã được cấp phát {selectedEquipments.Count} thiết bị ({assetCodes}) theo yêu cầu #REQ-{request.RequestId}.",
+                    Title = isPartial ? "Yêu cầu thiết bị được cấp một phần" : "Yêu cầu thiết bị đã được cấp phát",
+                    Message = isPartial
+                        ? $"Phòng {request.Room.RoomCode} được cấp {quantityText} thiết bị ({assetCodes}) theo yêu cầu #REQ-{request.RequestId}. Nếu vẫn còn thiếu, vui lòng gửi yêu cầu mới."
+                        : $"Phòng {request.Room.RoomCode} đã được cấp đủ {quantityText} thiết bị ({assetCodes}) theo yêu cầu #REQ-{request.RequestId}.",
                     Type = "EquipmentRequestCompleted",
                     IsRead = false,
                     SentAt = now,

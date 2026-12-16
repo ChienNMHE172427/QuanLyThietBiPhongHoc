@@ -14,8 +14,14 @@ namespace PRN_Project.Models.ViewModels
     {
         public int TotalActiveEquipments { get; set; }
         public int PendingIncidents { get; set; }
-        public int UnderMaintenanceEquipments { get; set; }
+        public int PendingRepairEquipments { get; set; }
         public int ActiveRooms { get; set; }
+
+        // Bảng "Việc cần xử lý" trên Dashboard Admin
+        public int UnassignedIncidents { get; set; }
+        public int InProgressIncidents { get; set; }
+        public int PendingEquipmentRequests { get; set; }
+        public int PendingTransferRequests { get; set; }
         
         public List<ActivityItem> RecentActivities { get; set; } = new List<ActivityItem>();
     }

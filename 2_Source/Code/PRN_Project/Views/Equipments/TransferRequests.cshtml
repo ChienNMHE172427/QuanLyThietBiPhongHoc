@@ -8,9 +8,21 @@
     <!-- Header Section -->
     <div class="row align-items-center mb-4">
         <div class="col">
-            <h2 class="mb-1 text-primary fw-bold">Yêu cầu Luân chuyển</h2>
-            <p class="text-muted mb-0">Quản lý và xét duyệt các đề xuất điều chuyển vị trí thiết bị.</p>
+            <h2 class="mb-1 text-primary fw-bold">@(User.IsInRole("Admin") ? "Yêu cầu Luân chuyển" : "Đề xuất Luân chuyển của tôi")</h2>
+            <p class="text-muted mb-0">
+                @(User.IsInRole("Admin")
+                    ? "Quản lý và xét duyệt các đề xuất điều chuyển vị trí thiết bị."
+                    : "Theo dõi trạng thái xét duyệt và phản hồi của Admin cho các đề xuất bạn đã gửi.")
+            </p>
         </div>
+        @if (User.IsInRole("Technician") && !User.IsInRole("Admin"))
+        {
+            <div class="col-auto">
+                <a asp-action="Transfers" class="btn btn-outline-primary d-flex align-items-center shadow-sm">
+                    <i class='bx bx-arrow-back fs-5 me-1'></i> Quay lại Luân chuyển
+                </a>
+            </div>
+        }
     </div>
 
     <!-- Filter Card -->
@@ -123,6 +135,10 @@
                                                     </div>
                                                 </div>
                                             </div>
+                                        }
+                                        else if (item.Status == "Pending")
+                                        {
+                                            <span class="text-muted small"><i class='bx bx-hourglass me-1'></i>Đang chờ duyệt</span>
                                         }
                                         else if (item.Status != "Pending")
                                         {

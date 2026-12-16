@@ -40,9 +40,24 @@ else
             </td>
             <td class="text-end">
                 <div class="btn-group">
-                    <a asp-action="ProposeTransfer" asp-route-id="@item.EquipmentId" class="btn btn-sm btn-primary me-1" title="Đề xuất điều chuyển">
-                        <i class='bx bx-transfer me-1 align-middle'></i> Đề xuất luân chuyển
-                    </a>
+                    @if (item.Status == "InUse")
+                    {
+                        <a asp-action="ProposeTransfer" asp-route-id="@item.EquipmentId" class="btn btn-sm btn-primary me-1" title="Đề xuất điều chuyển">
+                            <i class='bx bx-transfer me-1 align-middle'></i> Đề xuất luân chuyển
+                        </a>
+                    }
+                    else
+                    {
+                        <button type="button"
+                                class="btn btn-sm btn-outline-secondary me-1 btn-cannot-transfer"
+                                title="Thiết bị đang chờ sửa chữa"
+                                data-bs-toggle="modal"
+                                data-bs-target="#cannotTransferModal"
+                                data-equipment-label="@item.AssetCode - @item.EquipmentName"
+                                data-equipment-status="@statusText">
+                            <i class='bx bx-transfer me-1 align-middle'></i> Đề xuất luân chuyển
+                        </button>
+                    }
                     <a asp-action="Details" asp-route-id="@item.EquipmentId" class="btn btn-sm btn-outline-info" title="Xem lịch sử điều chuyển">
                         <i class='bx bx-history'></i> Lịch sử
                     </a>

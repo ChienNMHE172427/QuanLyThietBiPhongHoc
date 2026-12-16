@@ -67,7 +67,7 @@
                         <a asp-controller="IncidentReports" asp-action="Edit" asp-route-id="@Model.IncidentId" class="btn btn-warning text-white">
                             <i class='bx bx-edit'></i> Sửa
                         </a>
-                        <form asp-controller="IncidentReports" asp-action="Cancel" asp-route-id="@Model.IncidentId" method="post" class="d-inline" onsubmit="return confirm('Bạn có chắc chắn muốn hoàn tác báo cáo này không?');">
+                        <form asp-controller="IncidentReports" asp-action="Cancel" asp-route-id="@Model.IncidentId" method="post" class="d-inline" data-confirm="Bạn có chắc chắn muốn hoàn tác (hủy) báo cáo sự cố này không?" data-confirm-title="Hoàn tác báo cáo" data-confirm-btn="Hoàn tác" data-confirm-color="danger">
                             <button type="submit" class="btn btn-danger">
                                 <i class='bx bx-undo'></i> Hoàn tác
                             </button>

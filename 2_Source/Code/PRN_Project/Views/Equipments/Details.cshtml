@@ -44,9 +44,19 @@
         <div class="col-auto d-flex gap-2">
             @if (Model.IsActive)
             {
-                <a asp-action="ProposeTransfer" asp-route-id="@Model.EquipmentId" class="btn btn-outline-secondary d-inline-flex align-items-center shadow-sm">
-                    <i class='bx bx-transfer me-1.5 fs-5'></i> @(User.IsInRole("Admin") ? "Điều chuyển thiết bị" : "Đề xuất luân chuyển")
-                </a>
+                if (Model.Status == "InUse")
+                {
+                    <a asp-action="ProposeTransfer" asp-route-id="@Model.EquipmentId" class="btn btn-outline-secondary d-inline-flex align-items-center shadow-sm">
+                        <i class='bx bx-transfer me-1.5 fs-5'></i> @(User.IsInRole("Admin") ? "Điều chuyển thiết bị" : "Đề xuất luân chuyển")
+                    </a>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center shadow-sm"
+                            data-bs-toggle="modal" data-bs-target="#cannotTransferDetailModal">
+                        <i class='bx bx-transfer me-1.5 fs-5'></i> @(User.IsInRole("Admin") ? "Điều chuyển thiết bị" : "Đề xuất luân chuyển")
+                    </button>
+                }
                 @if (User.IsInRole("Admin"))
                 {
                     <a asp-action="Edit" asp-route-id="@Model.EquipmentId" class="btn btn-outline-primary d-inline-flex align-items-center shadow-sm">
@@ -64,7 +74,7 @@
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="equipmentId" value="@Model.EquipmentId" />
                     <button type="submit" class="btn btn-outline-success d-inline-flex align-items-center shadow-sm"
-                            onclick="return confirm('Kích hoạt lại thiết bị @Model.AssetCode tại kho?');">
+                            data-confirm="Kích hoạt lại thiết bị @Model.AssetCode và đưa về kho?" data-confirm-title="Kích hoạt lại thiết bị" data-confirm-btn="Kích hoạt" data-confirm-color="success">
                         <i class='bx bx-revision me-1.5 fs-5'></i> Kích hoạt lại
                     </button>
                 </form>
@@ -267,6 +277,33 @@
         </div>
     </div>
 </div>
+
+@if (Model.IsActive && Model.Status != "InUse")
+{
+    <div class="modal fade" id="cannotTransferDetailModal" tabindex="-1" aria-labelledby="cannotTransferDetailModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header border-bottom-0 pb-0">
+                    <h5 class="modal-title fw-bold text-warning" id="cannotTransferDetailModalLabel">
+                        <i class='bx bx-error-circle me-1 align-middle'></i>Không thể luân chuyển thiết bị
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body py-3">
+                    <p class="mb-2 text-dark">
+                        Thiết bị <strong>@Model.AssetCode - @Model.EquipmentName</strong> hiện đang ở trạng thái <span class="badge bg-warning text-dark">Chờ sửa chữa / Bảo trì</span>.
+                    </p>
+                    <small class="text-muted d-block">
+                        Vui lòng hoàn tất xử lý sự cố để thiết bị trở về trạng thái <strong>Đang sử dụng</strong> trước khi điều chuyển sang phòng khác.
+                    </small>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-primary px-4" data-bs-dismiss="modal">Đã hiểu</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
 
 @if (User.IsInRole("Admin") && Model.IsActive)
 {

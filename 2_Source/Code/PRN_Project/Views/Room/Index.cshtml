@@ -154,7 +154,7 @@
                                                     <i class='bx bx-edit-alt'></i>
                                                 </a>
                                                 <form asp-action="ToggleStatus" asp-route-id="@item.RoomId" method="post" class="d-inline"
-                                                      onsubmit="return confirm('@(item.IsActive ? "Bạn có chắc chắn muốn tạm ngưng phòng này? Toàn bộ thiết bị trong phòng sẽ tự động thu hồi về Kho và các yêu cầu cấp phát/luân chuyển đang chờ liên quan sẽ bị từ chối." : "Bạn có chắc chắn muốn mở khóa phòng này?")');">
+                                                      data-confirm="@(item.IsActive ? "Tạm ngưng phòng " + item.RoomCode + "? Toàn bộ thiết bị trong phòng sẽ được thu hồi về kho và các yêu cầu cấp phát/luân chuyển đang chờ liên quan sẽ bị từ chối." : "Mở lại phòng " + item.RoomCode + "?")" data-confirm-title="@(item.IsActive ? "Tạm ngưng phòng học" : "Mở lại phòng học")" data-confirm-btn="@(item.IsActive ? "Tạm ngưng" : "Mở lại")" data-confirm-color="@(item.IsActive ? "danger" : "success")">
                                                     @if (item.IsActive == true)
                                                     {
                                                         <button type="submit" class="btn btn-sm btn-outline-danger" title="Tạm ngưng">

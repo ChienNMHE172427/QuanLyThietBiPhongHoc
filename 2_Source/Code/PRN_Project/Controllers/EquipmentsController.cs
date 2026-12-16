@@ -838,6 +838,12 @@ namespace PRN_Project.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            if (equipment.Status != "InUse")
+            {
+                TempData["ErrorMessage"] = $"Thiết bị {equipment.AssetCode} đang ở trạng thái chờ sửa chữa hoặc bảo trì nên không thể luân chuyển. Vui lòng hoàn tất sửa chữa trước.";
+                return RedirectToAction(nameof(Index));
+            }
+
             var roomsList = await GetTransferTargetRooms(equipment.CurrentRoomId);
 
             var model = new ProposeTransferViewModel
@@ -877,6 +883,12 @@ namespace PRN_Project.Controllers
             if (equipment == null)
             {
                 TempData["ErrorMessage"] = "Không tìm thấy thiết bị hoặc thiết bị đã ngừng hoạt động.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (equipment.Status != "InUse")
+            {
+                TempData["ErrorMessage"] = $"Thiết bị {equipment.AssetCode} đang ở trạng thái chờ sửa chữa hoặc bảo trì nên không thể luân chuyển. Vui lòng hoàn tất sửa chữa trước.";
                 return RedirectToAction(nameof(Index));
             }
 
@@ -1016,9 +1028,15 @@ namespace PRN_Project.Controllers
 
         // GET: Equipments/TransferRequests
         [HttpGet]
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = "Technician,Admin")]
         public async Task<IActionResult> TransferRequests(string? status)
         {
+            var userId = GetCurrentUserId();
+            if (userId == null)
+            {
+                return RedirectToAction("Login", "Auth");
+            }
+
             var query = _context.TransferRequests
                 .Include(r => r.Equipment)
                 .Include(r => r.FromRoom)
@@ -1026,6 +1044,11 @@ namespace PRN_Project.Controllers
                 .Include(r => r.ProposedByNavigation)
                 .Include(r => r.ApprovedByNavigation)
                 .AsQueryable();
+
+            if (User.IsInRole("Technician") && !User.IsInRole("Admin"))
+            {
+                query = query.Where(r => r.ProposedBy == userId.Value);
+            }
 
             if (!string.IsNullOrEmpty(status))
             {
@@ -1085,6 +1108,12 @@ namespace PRN_Project.Controllers
                 if (!request.Equipment.IsActive)
                 {
                     TempData["ErrorMessage"] = "Không thể duyệt vì thiết bị đã ngừng hoạt động.";
+                    return RedirectToAction(nameof(TransferRequests));
+                }
+
+                if (request.Equipment.Status != "InUse")
+                {
+                    TempData["ErrorMessage"] = $"Không thể duyệt vì thiết bị {request.Equipment.AssetCode} đang chờ sửa chữa hoặc bảo trì. Vui lòng hoàn tất sửa chữa trước.";
                     return RedirectToAction(nameof(TransferRequests));
                 }
 

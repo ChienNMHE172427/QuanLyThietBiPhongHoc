@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+@inject PRN_Project.Models.AppDbContext DbContext
 <html lang="vi">
 <head>
     <meta charset="utf-8" />
@@ -15,6 +16,20 @@
     @{
         // Lấy tên Controller hiện tại từ RouteData để kiểm tra trạng thái active của thanh menu
         var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+
+        // Lấy ảnh đại diện của người đang đăng nhập (nếu đã tải lên ở trang Hồ sơ)
+        string? currentAvatarUrl = null;
+        var currentUserIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (int.TryParse(currentUserIdClaim, out int currentUserIdForAvatar))
+        {
+            currentAvatarUrl = DbContext.Users
+                .Where(u => u.UserId == currentUserIdForAvatar)
+                .Select(u => u.AvatarUrl)
+                .FirstOrDefault();
+        }
+        var avatarSrc = !string.IsNullOrEmpty(currentAvatarUrl)
+            ? currentAvatarUrl
+            : $"https://ui-avatars.com/api/?name={Uri.EscapeDataString(User.Identity?.Name ?? "Guest")}&background=4F46E5&color=fff";
     }
 
     <div id="wrapper">
@@ -125,7 +140,7 @@
                             <span class="user-name">@(User.Identity?.Name ?? "Guest")</span>
                             <span class="user-role">@(User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.Role)?.Value ?? "Guest")</span>
                         </div>
-                        <img src="https://ui-avatars.com/api/?name=@(User.Identity?.Name ?? "Guest")&background=4F46E5&color=fff" alt="User Avatar">
+                        <img src="@avatarSrc" alt="User Avatar" style="object-fit: cover;">
                         <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 mt-2">
                             <li>
                                 <a asp-controller="Profile" asp-action="Index" class="dropdown-item">
@@ -153,6 +168,13 @@
                         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                     </div>
                 }
+                @if (TempData["WarningMessage"] != null)
+                {
+                    <div class="alert alert-warning alert-dismissible fade show m-4" role="alert">
+                        <i class='bx bx-info-circle me-2'></i> @TempData["WarningMessage"]
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                }
                 @if (TempData["ErrorMessage"] != null)
                 {
                     <div class="alert alert-danger alert-dismissible fade show m-4" role="alert">
@@ -165,8 +187,67 @@
         </div>
     </div>
 
+    <!-- Modal xác nhận dùng chung cho toàn hệ thống (thay cho confirm() của trình duyệt) -->
+    <div class="modal fade" id="globalConfirmModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="globalConfirmTitle">Xác nhận</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-0" id="globalConfirmMessage"></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+                    <button type="button" class="btn btn-primary" id="globalConfirmOk">Xác nhận</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Cách dùng: thêm vào nút submit (hoặc thẻ form) các thuộc tính:
+        //   data-confirm="Nội dung hỏi"  data-confirm-title="Tiêu đề"  data-confirm-btn="Chữ trên nút"  data-confirm-color="danger|success|primary"
+        $(function () {
+            var pendingForm = null;
+            var confirmModal = new bootstrap.Modal(document.getElementById('globalConfirmModal'));
+
+            function showConfirm($source, form) {
+                var color = $source.data('confirm-color') || 'primary';
+                $('#globalConfirmTitle').text($source.data('confirm-title') || 'Xác nhận');
+                $('#globalConfirmMessage').text($source.data('confirm'));
+                $('#globalConfirmOk')
+                    .attr('class', 'btn btn-' + color)
+                    .text($source.data('confirm-btn') || 'Xác nhận');
+                pendingForm = form;
+                confirmModal.show();
+            }
+
+            // Nút submit có data-confirm
+            $(document).on('click', 'button[data-confirm]', function (e) {
+                e.preventDefault();
+                showConfirm($(this), $(this).closest('form')[0]);
+            });
+
+            // Form có data-confirm (bấm nút submit bất kỳ trong form)
+            $(document).on('submit', 'form[data-confirm]', function (e) {
+                if (this.dataset.confirmed === 'true') return;
+                e.preventDefault();
+                showConfirm($(this), this);
+            });
+
+            $('#globalConfirmOk').on('click', function () {
+                if (pendingForm) {
+                    pendingForm.dataset.confirmed = 'true';
+                    pendingForm.submit(); // submit() không kích hoạt lại sự kiện submit
+                }
+                confirmModal.hide();
+            });
+        });
+    </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/js/table-utils.js" asp-append-version="true"></script>

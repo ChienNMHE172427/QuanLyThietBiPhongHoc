@@ -3,6 +3,12 @@
     ViewData["Title"] = "Tổng quan hệ thống";
 }
 
+<style>
+    /* Ô số liệu bấm được: cả ô là link sang trang tương ứng */
+    .stat-card { position: relative; cursor: pointer; transition: transform .15s, box-shadow .15s; }
+    .stat-card:hover { transform: translateY(-3px); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+</style>
+
 @if (User.IsInRole("Admin") && Model.AdminDashboard != null)
 {
     var admin = Model.AdminDashboard;
@@ -15,6 +21,7 @@
                 </div>
                 <div class="stat-details">
                     <h3>@admin.TotalActiveEquipments</h3>
+                    <a asp-controller="Equipments" asp-action="Index" asp-route-status="InUse" class="stretched-link"></a>
                     <p>Thiết bị đang sử dụng</p>
                 </div>
             </div>
@@ -28,6 +35,7 @@
                 </div>
                 <div class="stat-details">
                     <h3>@admin.PendingIncidents</h3>
+                    <a asp-controller="TechnicianIncidents" asp-action="Index" class="stretched-link"></a>
                     <p>Sự cố chờ xử lý</p>
                 </div>
             </div>
@@ -40,8 +48,9 @@
                     <i class='bx bx-wrench'></i>
                 </div>
                 <div class="stat-details">
-                    <h3>@admin.UnderMaintenanceEquipments</h3>
-                    <p>Thiết bị đang bảo trì</p>
+                    <h3>@admin.PendingRepairEquipments</h3>
+                    <a asp-controller="Equipments" asp-action="Index" asp-route-status="PendingRepair" class="stretched-link"></a>
+                    <p>Thiết bị chờ sửa chữa</p>
                 </div>
             </div>
         </div>
@@ -54,6 +63,7 @@
                 </div>
                 <div class="stat-details">
                     <h3>@admin.ActiveRooms</h3>
+                    <a asp-controller="Room" asp-action="Index" asp-route-statusFilter="Active" class="stretched-link"></a>
                     <p>Phòng học hoạt động</p>
                 </div>
             </div>
@@ -64,14 +74,39 @@
         <!-- Main Chart Area -->
         <div class="col-12 col-lg-8">
             <div class="card-premium h-100">
-                <div class="d-flex justify-content-between align-items-center mb-4">
-                    <h5 class="fw-bold mb-0">Biểu đồ sự cố theo tháng</h5>
-                    <button class="btn btn-primary-custom btn-sm">
-                        <i class='bx bx-export'></i> Xuất báo cáo
-                    </button>
-                </div>
-                <div style="height: 300px; background: repeating-linear-gradient(45deg, #f3f4f6, #f3f4f6 10px, #ffffff 10px, #ffffff 20px); border-radius: 8px; display: flex; align-items: center; justify-content: center; border: 1px dashed #cbd5e1;">
-                    <span class="text-secondary fw-semibold">Biểu đồ sẽ được cập nhật ở phiên bản sau</span>
+                <h5 class="fw-bold mb-3">Việc cần xử lý</h5>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Công việc</th>
+                                <th class="text-center" style="width: 120px;">Số lượng</th>
+                                <th class="text-end" style="width: 140px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><i class='bx bx-user-plus text-danger me-2'></i>Sự cố chờ phân công</td>
+                                <td class="text-center"><span class="badge @(admin.UnassignedIncidents > 0 ? "bg-danger" : "bg-secondary")">@admin.UnassignedIncidents</span></td>
+                                <td class="text-end"><a asp-controller="TechnicianIncidents" asp-action="Index" asp-route-status="Pending" class="btn btn-sm btn-outline-primary">Xem</a></td>
+                            </tr>
+                            <tr>
+                                <td><i class='bx bx-wrench text-info me-2'></i>Sự cố đang sửa chữa</td>
+                                <td class="text-center"><span class="badge @(admin.InProgressIncidents > 0 ? "bg-info" : "bg-secondary")">@admin.InProgressIncidents</span></td>
+                                <td class="text-end"><a asp-controller="TechnicianIncidents" asp-action="Index" asp-route-status="InProgress" class="btn btn-sm btn-outline-primary">Xem</a></td>
+                            </tr>
+                            <tr>
+                                <td><i class='bx bx-package text-warning me-2'></i>Yêu cầu thiết bị chờ duyệt</td>
+                                <td class="text-center"><span class="badge @(admin.PendingEquipmentRequests > 0 ? "bg-warning text-dark" : "bg-secondary")">@admin.PendingEquipmentRequests</span></td>
+                                <td class="text-end"><a asp-controller="EquipmentRequests" asp-action="Index" asp-route-status="Pending" class="btn btn-sm btn-outline-primary">Xem</a></td>
+                            </tr>
+                            <tr>
+                                <td><i class='bx bx-transfer text-primary me-2'></i>Đề xuất luân chuyển chờ duyệt</td>
+                                <td class="text-center"><span class="badge @(admin.PendingTransferRequests > 0 ? "bg-primary" : "bg-secondary")">@admin.PendingTransferRequests</span></td>
+                                <td class="text-end"><a asp-controller="Equipments" asp-action="TransferRequests" asp-route-status="Pending" class="btn btn-sm btn-outline-primary">Xem</a></td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>
@@ -120,6 +155,7 @@ else if (User.IsInRole("Technician") && Model.TechnicianDashboard != null)
                 </div>
                 <div class="stat-details">
                     <h3>@tech.AssignedPendingIncidents</h3>
+                    <a asp-controller="TechnicianIncidents" asp-action="Index" class="stretched-link"></a>
                     <p>Sự cố được giao</p>
                 </div>
             </div>
@@ -132,6 +168,7 @@ else if (User.IsInRole("Technician") && Model.TechnicianDashboard != null)
                 </div>
                 <div class="stat-details">
                     <h3>@tech.ResolvedIncidents</h3>
+                    <a asp-controller="TechnicianIncidents" asp-action="Index" asp-route-status="Resolved" class="stretched-link"></a>
                     <p>Đã khắc phục</p>
                 </div>
             </div>
@@ -144,6 +181,7 @@ else if (User.IsInRole("Technician") && Model.TechnicianDashboard != null)
                 </div>
                 <div class="stat-details">
                     <h3>@tech.TotalTransferred</h3>
+                    <a asp-controller="Equipments" asp-action="Transfers" class="stretched-link"></a>
                     <p>Thiết bị luân chuyển</p>
                 </div>
             </div>
@@ -156,6 +194,7 @@ else if (User.IsInRole("Technician") && Model.TechnicianDashboard != null)
                 </div>
                 <div class="stat-details">
                     <h3>@tech.PendingDisposals</h3>
+                    <a asp-controller="Equipments" asp-action="TransferRequests" asp-route-status="Pending" class="stretched-link"></a>
                     <p>Chờ duyệt luân chuyển</p>
                 </div>
             </div>
@@ -237,6 +276,7 @@ else if (User.IsInRole("Lecturer") && Model.LecturerDashboard != null)
                 </div>
                 <div class="stat-details">
                     <h3>@lecturer.AssignedRooms</h3>
+                    <a asp-controller="LecturerRooms" asp-action="Index" class="stretched-link"></a>
                     <p>Phòng học phụ trách</p>
                 </div>
             </div>
@@ -249,6 +289,7 @@ else if (User.IsInRole("Lecturer") && Model.LecturerDashboard != null)
                 </div>
                 <div class="stat-details">
                     <h3>@lecturer.PendingReportedIncidents</h3>
+                    <a asp-controller="IncidentReports" asp-action="Index" class="stretched-link"></a>
                     <p>Sự cố chưa xử lý</p>
                 </div>
             </div>
@@ -261,6 +302,7 @@ else if (User.IsInRole("Lecturer") && Model.LecturerDashboard != null)
                 </div>
                 <div class="stat-details">
                     <h3>@lecturer.TotalReportedIncidents</h3>
+                    <a asp-controller="IncidentReports" asp-action="Index" class="stretched-link"></a>
                     <p>Tổng sự cố đã báo</p>
                 </div>
             </div>

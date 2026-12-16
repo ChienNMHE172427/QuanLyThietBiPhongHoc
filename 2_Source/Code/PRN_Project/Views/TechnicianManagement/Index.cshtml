@@ -19,14 +19,6 @@
         </a>
     </div>
 
-    @if (TempData["WarningMessage"] != null)
-    {
-        <div class="alert alert-warning alert-dismissible fade show py-2 mb-3" role="alert">
-            <i class='bx bx-time-five me-1'></i> @TempData["WarningMessage"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    }
-
     <!-- Thanh thông báo gọn khi có sự cố chưa phân công -> dẫn thẳng sang trang Sự cố & Bảo trì -->
     @if (Model.UnassignedIncidentsCount > 0)
     {

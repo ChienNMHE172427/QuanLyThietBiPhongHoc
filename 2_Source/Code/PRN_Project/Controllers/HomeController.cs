@@ -44,8 +44,13 @@ namespace PRN_Project.Controllers
                 {
                     TotalActiveEquipments = await _context.Equipments.CountAsync(e => e.IsActive && e.Status == "InUse"),
                     PendingIncidents = await _context.IncidentReports.CountAsync(i => i.Status == "Pending" || i.Status == "InProgress"),
-                    UnderMaintenanceEquipments = await _context.Equipments.CountAsync(e => e.IsActive && e.Status == "UnderMaintenance"),
-                    ActiveRooms = await _context.Rooms.CountAsync(r => r.IsActive)
+                    PendingRepairEquipments = await _context.Equipments.CountAsync(e => e.IsActive && e.Status == "PendingRepair"),
+                    ActiveRooms = await _context.Rooms.CountAsync(r => r.IsActive),
+
+                    UnassignedIncidents = await _context.IncidentReports.CountAsync(i => i.Status == "Pending" && i.AssignedTo == null),
+                    InProgressIncidents = await _context.IncidentReports.CountAsync(i => i.Status == "InProgress"),
+                    PendingEquipmentRequests = await _context.EquipmentRequests.CountAsync(r => r.Status == "Pending"),
+                    PendingTransferRequests = await _context.TransferRequests.CountAsync(t => t.Status == "Pending")
                 };
                 
                 var recentIncidents = await _context.IncidentReports

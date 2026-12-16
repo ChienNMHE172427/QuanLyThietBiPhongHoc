@@ -50,7 +50,7 @@
                                         <form asp-action="Delete" asp-route-id="@item.CategoryId" method="post" style="display:inline;">
                                             @Html.AntiForgeryToken()
                                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Xóa"
-                                                    onclick="return confirm('Bạn có chắc chắn muốn xóa danh mục này? Hành động không thể hoàn tác!');">
+                                                    data-confirm="Bạn có chắc chắn muốn xóa danh mục này? Hành động không thể hoàn tác!" data-confirm-title="Xóa danh mục" data-confirm-btn="Xóa" data-confirm-color="danger">
                                                 <i class='bx bx-trash'></i>
                                             </button>
                                         </form>

@@ -11,6 +11,11 @@
             <h2 class="mb-1 text-primary fw-bold">Điều chuyển thiết bị phòng học</h2>
             <p class="text-muted mb-0">Quản lý và thực hiện luân chuyển thiết bị giữa các phòng học trong cơ sở.</p>
         </div>
+        <div class="col-auto">
+            <a asp-action="TransferRequests" class="btn btn-outline-primary d-flex align-items-center shadow-sm">
+                <i class='bx bx-list-check fs-5 me-1'></i> Lịch sử đề xuất của tôi
+            </a>
+        </div>
     </div>
 
     <!-- Glassmorphic Filter Card -->
@@ -71,6 +76,31 @@
                     <partial name="_TransferTableBody" model="Model.Equipments" />
                 </tbody>
             </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal thông báo không thể luân chuyển thiết bị đang hỏng/sửa chữa -->
+<div class="modal fade" id="cannotTransferModal" tabindex="-1" aria-labelledby="cannotTransferModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold text-warning" id="cannotTransferModalLabel">
+                    <i class='bx bx-error-circle me-1 align-middle'></i>Không thể đề xuất luân chuyển
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body py-3">
+                <p class="mb-2 text-dark">
+                    Thiết bị <strong id="cannotTransferEquipmentLabel"></strong> hiện đang ở trạng thái <span class="badge bg-warning text-dark" id="cannotTransferStatusLabel">Chờ sửa chữa</span>.
+                </p>
+                <small class="text-muted d-block">
+                    Chỉ những thiết bị đang hoạt động bình thường (<strong>Đang sử dụng</strong>) mới có thể đề xuất điều chuyển sang phòng khác.
+                </small>
+            </div>
+            <div class="modal-footer border-top-0 pt-0">
+                <button type="button" class="btn btn-primary px-4" data-bs-dismiss="modal">Đã hiểu</button>
+            </div>
         </div>
     </div>
 </div>
@@ -142,6 +172,13 @@
             $searchInput.on('input', triggerSearch);
             $categorySelect.on('change', performAjaxSearch);
             $roomSelect.on('change', performAjaxSearch);
+
+            // Populate cannot-transfer warning modal
+            $(document).on('click', '.btn-cannot-transfer', function () {
+                const btn = $(this);
+                $('#cannotTransferEquipmentLabel').text(btn.data('equipment-label'));
+                $('#cannotTransferStatusLabel').text(btn.data('equipment-status'));
+            });
         });
     </script>
 }

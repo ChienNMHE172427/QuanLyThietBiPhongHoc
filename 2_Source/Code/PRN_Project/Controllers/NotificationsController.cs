@@ -45,8 +45,25 @@ namespace PRN_Project.Controllers
                 switch (notification.RelatedEntityType)
                 {
                     case "IncidentReport":
-                        if (User.IsInRole("Admin") || User.IsInRole("Technician"))
+                        if (User.IsInRole("Admin"))
                             return RedirectToAction("Details", "TechnicianIncidents", new { id = notification.RelatedEntityId.Value });
+                        if (User.IsInRole("Technician"))
+                        {
+                            var incident = await _context.IncidentReports
+                                .AsNoTracking()
+                                .FirstOrDefaultAsync(i => i.IncidentId == notification.RelatedEntityId.Value);
+
+                            if (incident == null || incident.AssignedTo != userId)
+                            {
+                                if (TempData != null)
+                                {
+                                    TempData["WarningMessage"] = $"Sự cố INC-#{notification.RelatedEntityId.Value} hiện không còn thuộc phân công của bạn (đã được thu hồi hoặc điều phối lại).";
+                                }
+                                return RedirectToAction("Index", "TechnicianIncidents");
+                            }
+
+                            return RedirectToAction("Details", "TechnicianIncidents", new { id = notification.RelatedEntityId.Value });
+                        }
                         if (User.IsInRole("Lecturer"))
                             return RedirectToAction("Details", "IncidentReports", new { id = notification.RelatedEntityId.Value });
                         break;

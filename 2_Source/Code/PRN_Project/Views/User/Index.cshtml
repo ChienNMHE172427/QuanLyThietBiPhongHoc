@@ -139,13 +139,13 @@
                                         </a>
                                         @if (item.Role != "Admin")
                                         {
-                                            <form asp-action="ToggleStatus" asp-route-id="@item.UserId" method="post" style="display:inline;">
-                                                <button type="submit" class="btn btn-sm @(item.IsActive ? "btn-outline-danger" : "btn-outline-success")" 
-                                                        title="@(item.IsActive ? "Khóa tài khoản" : "Mở khóa")"
-                                                        onclick="return confirm('Bạn có chắc chắn muốn @(item.IsActive ? "KHÓA" : "MỞ KHÓA") tài khoản này?');">
-                                                    <i class='bx @(item.IsActive ? "bx-lock-alt" : "bx-lock-open-alt")'></i>
-                                                </button>
-                                            </form>
+                                            <button type="button" class="btn btn-sm @(item.IsActive ? "btn-outline-danger" : "btn-outline-success") btn-toggle-status"
+                                                    title="@(item.IsActive ? "Khóa tài khoản" : "Mở khóa")"
+                                                    data-url="@Url.Action("ToggleStatus", new { id = item.UserId })"
+                                                    data-name="@item.FullName"
+                                                    data-lock="@(item.IsActive ? "true" : "false")">
+                                                <i class='bx @(item.IsActive ? "bx-lock-alt" : "bx-lock-open-alt")'></i>
+                                            </button>
                                         }
                                         else
                                         {
@@ -188,9 +188,50 @@
     </div>
 </div>
 
+<!-- Modal xác nhận Khóa / Mở khóa tài khoản -->
+<div class="modal fade" id="toggleStatusModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="toggleStatusForm" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title" id="toggleStatusTitle">Xác nhận</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2" id="toggleStatusMessage"></p>
+                    <p class="text-muted small mb-0" id="toggleStatusNote"></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn" id="toggleStatusSubmit">Xác nhận</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
     <script>
         $(document).ready(function () {
+            // Mở modal xác nhận khóa / mở khóa
+            $(document).on('click', '.btn-toggle-status', function () {
+                var isLock = $(this).data('lock') === true || $(this).data('lock') === 'true';
+                var name = $(this).data('name');
+                $('#toggleStatusForm').attr('action', $(this).data('url'));
+                if (isLock) {
+                    $('#toggleStatusTitle').html("<i class='bx bx-lock-alt text-danger'></i> Khóa tài khoản");
+                    $('#toggleStatusMessage').html('Bạn có chắc muốn <strong>KHÓA</strong> tài khoản <strong>' + $('<div>').text(name).html() + '</strong>?');
+                    $('#toggleStatusNote').text('Nếu là kỹ thuật viên: các sự cố chưa tiếp nhận sẽ được trả về hàng chờ phân công.');
+                    $('#toggleStatusSubmit').removeClass('btn-success').addClass('btn-danger').text('Khóa');
+                } else {
+                    $('#toggleStatusTitle').html("<i class='bx bx-lock-open-alt text-success'></i> Mở khóa tài khoản");
+                    $('#toggleStatusMessage').html('Bạn có chắc muốn <strong>MỞ KHÓA</strong> tài khoản <strong>' + $('<div>').text(name).html() + '</strong>?');
+                    $('#toggleStatusNote').text('');
+                    $('#toggleStatusSubmit').removeClass('btn-danger').addClass('btn-success').text('Mở khóa');
+                }
+                new bootstrap.Modal(document.getElementById('toggleStatusModal')).show();
+            });
             var searchTimer;
             $('#searchInput').on('input', function () {
                 clearTimeout(searchTimer);

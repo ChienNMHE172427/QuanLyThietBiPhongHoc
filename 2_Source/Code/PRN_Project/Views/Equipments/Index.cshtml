@@ -127,6 +127,31 @@
     </div>
 }
 
+<!-- Modal thông báo không thể luân chuyển thiết bị đang hỏng/sửa chữa -->
+<div class="modal fade" id="cannotTransferModal" tabindex="-1" aria-labelledby="cannotTransferModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold text-warning" id="cannotTransferModalLabel">
+                    <i class='bx bx-error-circle me-1 align-middle'></i>Không thể luân chuyển thiết bị
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body py-3">
+                <p class="mb-2 text-dark">
+                    Thiết bị <strong id="cannotTransferEquipmentLabel"></strong> hiện đang ở trạng thái <span class="badge bg-warning text-dark" id="cannotTransferStatusLabel">Chờ sửa chữa</span>.
+                </p>
+                <small class="text-muted d-block">
+                    Vui lòng hoàn tất xử lý sự cố để thiết bị trở về trạng thái <strong>Đang sử dụng</strong> trước khi thực hiện điều chuyển sang phòng khác.
+                </small>
+            </div>
+            <div class="modal-footer border-top-0 pt-0">
+                <button type="button" class="btn btn-primary px-4" data-bs-dismiss="modal">Đã hiểu</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
     <script>
         $(document).ready(function () {
@@ -315,6 +340,13 @@
                 $('#deactivateEquipmentLabel').text(btn.data('equipment-label'));
                 $('#deactivateEquipmentRoom').text(btn.data('equipment-room'));
                 $('#deactivateReason').val('');
+            });
+
+            // Populate cannot-transfer warning modal
+            $(document).on('click', '.btn-cannot-transfer', function () {
+                const btn = $(this);
+                $('#cannotTransferEquipmentLabel').text(btn.data('equipment-label'));
+                $('#cannotTransferStatusLabel').text(btn.data('equipment-status'));
             });
         });
     </script>

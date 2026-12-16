@@ -83,7 +83,7 @@ else
                                 <form asp-controller="EquipmentCategory" asp-action="Delete" asp-route-id="@group.CategoryId" method="post" class="d-inline">
                                     @Html.AntiForgeryToken()
                                     <button type="submit" class="btn btn-sm btn-outline-danger" title="Xóa danh mục"
-                                            onclick="return confirm('Bạn có chắc chắn muốn xóa danh mục @group.CategoryName?');">
+                                            data-confirm="Bạn có chắc chắn muốn xóa danh mục @group.CategoryName?" data-confirm-title="Xóa danh mục" data-confirm-btn="Xóa" data-confirm-color="danger">
                                         <i class='bx bx-trash'></i>
                                     </button>
                                 </form>
@@ -183,11 +183,26 @@ else
 
                                                         @if (item.IsActive)
                                                         {
-                                                            <a asp-action="ProposeTransfer" asp-route-id="@item.EquipmentId"
-                                                               class="btn btn-sm btn-outline-secondary"
-                                                               title="@(User.IsInRole("Admin") ? "Điều chuyển thiết bị" : "Đề xuất luân chuyển")">
-                                                                <i class='bx bx-transfer'></i>
-                                                            </a>
+                                                            if (item.Status == "InUse")
+                                                            {
+                                                                <a asp-action="ProposeTransfer" asp-route-id="@item.EquipmentId"
+                                                                   class="btn btn-sm btn-outline-secondary"
+                                                                   title="@(User.IsInRole("Admin") ? "Điều chuyển thiết bị" : "Đề xuất luân chuyển")">
+                                                                    <i class='bx bx-transfer'></i>
+                                                                </a>
+                                                            }
+                                                            else
+                                                            {
+                                                                <button type="button"
+                                                                        class="btn btn-sm btn-outline-secondary btn-cannot-transfer"
+                                                                        title="Thiết bị đang chờ sửa chữa"
+                                                                        data-bs-toggle="modal"
+                                                                        data-bs-target="#cannotTransferModal"
+                                                                        data-equipment-label="@item.AssetCode - @item.EquipmentName"
+                                                                        data-equipment-status="@statusText">
+                                                                    <i class='bx bx-transfer'></i>
+                                                                </button>
+                                                            }
 
                                                             @if (User.IsInRole("Admin"))
                                                             {
@@ -213,7 +228,7 @@ else
                                                                 @Html.AntiForgeryToken()
                                                                 <input type="hidden" name="equipmentId" value="@item.EquipmentId" />
                                                                 <button type="submit" class="btn btn-sm btn-outline-success" title="Kích hoạt lại tại kho"
-                                                                        onclick="return confirm('Kích hoạt lại thiết bị @item.AssetCode tại kho?');">
+                                                                        data-confirm="Kích hoạt lại thiết bị @item.AssetCode và đưa về kho?" data-confirm-title="Kích hoạt lại thiết bị" data-confirm-btn="Kích hoạt" data-confirm-color="success">
                                                                     <i class='bx bx-revision'></i>
                                                                 </button>
                                                             </form>

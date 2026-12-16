@@ -180,7 +180,7 @@
                                             <form asp-action="Delete" asp-route-id="@item.RequestId" method="post" class="d-inline">
                                                 @Html.AntiForgeryToken()
                                                 <button type="submit" class="btn btn-sm btn-outline-danger" title="Xóa yêu cầu"
-                                                        onclick="return confirm('Bạn có chắc chắn muốn xóa yêu cầu #REQ-@item.RequestId?');">
+                                                        data-confirm="Bạn có chắc chắn muốn xóa yêu cầu #REQ-@item.RequestId?" data-confirm-title="Xóa yêu cầu thiết bị" data-confirm-btn="Xóa" data-confirm-color="danger">
                                                     <i class='bx bx-trash'></i>
                                                 </button>
                                             </form>

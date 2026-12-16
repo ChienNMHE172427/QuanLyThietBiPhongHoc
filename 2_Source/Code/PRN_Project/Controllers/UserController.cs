@@ -335,6 +335,17 @@ namespace PRN_Project.Controllers
                     }
                 }
 
+                // Đổi vai trò của Kỹ thuật viên: kiểm tra sự cố đang giữ
+                if (user.Role == "Technician" && model.Role != "Technician")
+                {
+                    var blockMessage = await ReleaseTechnicianIncidentsAsync(user.UserId);
+                    if (blockMessage != null)
+                    {
+                        TempData["ErrorMessage"] = blockMessage;
+                        return RedirectToAction(nameof(Index));
+                    }
+                }
+
                 user.UserCode = model.UserCode;
                 // Không cho phép đổi FullName ở đây nữa (theo yêu cầu)
                 user.Role = model.Role;
@@ -387,6 +398,38 @@ namespace PRN_Project.Controllers
             return View(model);
         }
 
+        /// <summary>
+        /// Dùng khi khóa hoặc đổi vai trò Kỹ thuật viên.
+        /// - Nếu KTV đang sửa (InProgress) sự cố nào -> trả về thông báo lỗi để chặn.
+        /// - Nếu KTV chỉ có sự cố chờ tiếp nhận (Pending) -> thu hồi về hàng chờ phân công.
+        /// Trả về null nếu được phép tiếp tục.
+        /// </summary>
+        private async Task<string?> ReleaseTechnicianIncidentsAsync(int techId)
+        {
+            var inProgress = await _context.IncidentReports
+                .Where(i => i.AssignedTo == techId && i.Status == "InProgress")
+                .Select(i => i.IncidentId)
+                .ToListAsync();
+
+            if (inProgress.Any())
+            {
+                var codes = string.Join(", ", inProgress.Select(x => "INC-#" + x));
+                return $"Không thể thực hiện vì kỹ thuật viên đang xử lý sự cố {codes}. Vui lòng đợi hoàn thành sự cố trước.";
+            }
+
+            var pending = await _context.IncidentReports
+                .Where(i => i.AssignedTo == techId && i.Status == "Pending")
+                .ToListAsync();
+
+            foreach (var incident in pending)
+            {
+                incident.AssignedTo = null;
+                incident.DueDate = null;
+            }
+
+            return null;
+        }
+
         [HttpPost]
         public async Task<IActionResult> ToggleStatus(int id)
         {
@@ -402,6 +445,17 @@ namespace PRN_Project.Controllers
                 if (currentUserId == id)
                 {
                     TempData["ErrorMessage"] = "Bạn không thể tự khóa/mở khóa tài khoản của chính mình.";
+                    return RedirectToAction(nameof(Index));
+                }
+            }
+
+            // Khóa Kỹ thuật viên: kiểm tra sự cố đang giữ
+            if (user.IsActive && user.Role == "Technician")
+            {
+                var blockMessage = await ReleaseTechnicianIncidentsAsync(user.UserId);
+                if (blockMessage != null)
+                {
+                    TempData["ErrorMessage"] = blockMessage;
                     return RedirectToAction(nameof(Index));
                 }
             }
