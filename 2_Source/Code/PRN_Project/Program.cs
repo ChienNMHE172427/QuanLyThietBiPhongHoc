@@ -15,15 +15,16 @@ builder.Services.AddSignalR();
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
+// Cấu hình xác thực bằng Cookie (Cookie Authentication) cho toàn bộ hệ thống
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
-        options.LoginPath = "/Auth/Login";
-        options.LogoutPath = "/Auth/Logout";
-        options.AccessDeniedPath = "/Auth/AccessDenied";
-        options.Cookie.HttpOnly = true;
-        options.ExpireTimeSpan = TimeSpan.FromDays(7);
-        options.SlidingExpiration = true;
+        options.LoginPath = "/Auth/Login";               // Chưa đăng nhập -> tự đẩy về trang Login
+        options.LogoutPath = "/Auth/Logout";             // Đường dẫn đăng xuất
+        options.AccessDeniedPath = "/Auth/AccessDenied"; // Sai quyền (Role) -> đẩy về trang Từ chối truy cập
+        options.Cookie.HttpOnly = true;                  // Chặn JS phía client đọc cookie (chống XSS)
+        options.ExpireTimeSpan = TimeSpan.FromDays(7);   // Thời hạn cookie tối đa 7 ngày
+        options.SlidingExpiration = true;                // Tự động gia hạn cookie khi người dùng còn thao tác
     });
 
 // Cấu hình dịch vụ Email
@@ -102,15 +103,17 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 
-app.UseRouting();
+app.UseRouting();        // Định tuyến URL để xác định Controller/Action sẽ xử lý request
 
-app.UseAuthentication();
-app.UseAuthorization();
+app.UseAuthentication(); // Xác thực: đọc Cookie để biết người dùng là ai (UserId, Role...) — phải đặt TRƯỚC Authorization
+app.UseAuthorization();  // Phân quyền: kiểm tra [Authorize(Roles = "...")] trên Controller/Action
 
+// Cấu hình route mặc định theo mô hình MVC: /{controller}/{action}/{id?}
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
 
+// Đăng ký endpoint SignalR Hub cho thông báo thời gian thực (real-time)
 app.MapHub<CemsHub>("/cemsHub");
 
 app.Run();

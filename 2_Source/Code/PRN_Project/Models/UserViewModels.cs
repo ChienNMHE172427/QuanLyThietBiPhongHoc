@@ -63,6 +63,7 @@ namespace PRN_Project.Models
         public string UserCode { get; set; } = null!;
         public string FullName { get; set; } = null!;
         public string Email { get; set; } = null!;
+        public string? PhoneNumber { get; set; }
         public string Role { get; set; } = null!;
         public bool IsActive { get; set; }
         public System.DateTime CreatedAt { get; set; }

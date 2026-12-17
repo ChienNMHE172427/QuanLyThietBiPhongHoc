@@ -29,6 +29,7 @@ namespace PRN_Project.Controllers
         private Task NotifyDataChangedAsync() =>
             _hubContext != null ? _hubContext.Clients.All.SendAsync("DataChanged") : Task.CompletedTask;
 
+        // [SỰ CỐ & BẢO TRÌ - DANH SÁCH] Admin xem toàn bộ sự cố; Technician chỉ xem sự cố được giao cho mình (tự thu hồi quá hạn)
         // GET: TechnicianIncidents
         [HttpGet]
         public async Task<IActionResult> Index(string? search, string? status, int? roomId, string? sortBy = null, string? sortDir = null, int page = 1)
@@ -134,6 +135,7 @@ namespace PRN_Project.Controllers
             return View(model);
         }
 
+        // [SỰ CỐ & BẢO TRÌ - CHI TIẾT] Xem chi tiết phiếu sự cố (Admin phân công/thu hồi; Tech tiếp nhận/hoàn thành)
         // GET: TechnicianIncidents/Details/5
         [HttpGet]
         public async Task<IActionResult> Details(int id)
@@ -193,6 +195,7 @@ namespace PRN_Project.Controllers
         }
 
         // POST: TechnicianIncidents/Accept/5
+        // [SỰ CỐ & BẢO TRÌ - TIẾP NHẬN] Chỉ Technician bấm nhận sự cố được giao (Pending -> InProgress)
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Technician")]
@@ -274,6 +277,7 @@ namespace PRN_Project.Controllers
         }
 
         // POST: TechnicianIncidents/Assign/5
+        // [SỰ CỐ & BẢO TRÌ - PHÂN CÔNG] Chỉ Admin giao sự cố cho 1 KTV kèm thời hạn tiếp nhận (AcceptDueAt) + bắn SignalR
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Admin")]
@@ -349,6 +353,7 @@ namespace PRN_Project.Controllers
         }
 
         // POST: TechnicianIncidents/Revoke/5
+        // [SỰ CỐ & BẢO TRÌ - THU HỒI] Chỉ Admin thu hồi thủ công sự cố chưa được KTV tiếp nhận
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Admin")]
@@ -406,6 +411,7 @@ namespace PRN_Project.Controllers
         }
 
         // POST: TechnicianIncidents/Resolve/5
+        // [SỰ CỐ & BẢO TRÌ - HOÀN THÀNH SỬA CHỮA] Chỉ Technician đánh dấu Resolved -> khôi phục thiết bị về InUse + thông báo
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Technician")]
@@ -533,6 +539,7 @@ namespace PRN_Project.Controllers
         }
 
 
+        // [SỰ CỐ & BẢO TRÌ - GOM NHÓM CÙNG PHÒNG] Admin xem các sự cố cùng phòng phát sinh trong 5 phút
         // GET: TechnicianIncidents/GroupedIncidents
         [HttpGet]
         [Authorize(Roles = "Admin")]
@@ -589,6 +596,7 @@ namespace PRN_Project.Controllers
             return View(model);
         }
 
+        // [SỰ CỐ & BẢO TRÌ - PHÂN CÔNG NHÓM] Admin phân công xoay vòng nhiều sự cố cùng phòng cho nhiều KTV
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Admin")]

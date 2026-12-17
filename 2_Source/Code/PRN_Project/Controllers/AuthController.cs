@@ -19,29 +19,35 @@ namespace PRN_Project.Controllers
             _emailService = emailService;
         }
 
+        // GET: /Auth/Login — Hiển thị giao diện đăng nhập
         [HttpGet]
         public IActionResult Login(string? returnUrl = null)
         {
+            // Nếu đã đăng nhập rồi thì chuyển thẳng về trang chủ, không hiện form Login nữa
             if (User.Identity != null && User.Identity.IsAuthenticated)
             {
                 return RedirectToAction("Index", "Home");
             }
 
+            // Lưu lại đường dẫn người dùng định vào trước khi bị đẩy về Login
             ViewData["ReturnUrl"] = returnUrl;
             return View();
         }
 
+        // POST: /Auth/Login — Xử lý xác thực thông tin đăng nhập
         [HttpPost]
-        [ValidateAntiForgeryToken]
+        [ValidateAntiForgeryToken] // Chống tấn công giả mạo request (CSRF)
         public async Task<IActionResult> Login(LoginViewModel model, string? returnUrl = null)
         {
             ViewData["ReturnUrl"] = returnUrl;
 
+            // Bước 1: Kiểm tra dữ liệu nhập vào (Email, Password không được trống / sai định dạng)
             if (!ModelState.IsValid)
             {
                 return View(model);
             }
 
+            // Bước 2: Tìm tài khoản trong DB theo Email và kiểm tra tài khoản có đang hoạt động không
             var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == model.Email);
 
             if (user == null || !user.IsActive)
@@ -50,6 +56,7 @@ namespace PRN_Project.Controllers
                 return View(model);
             }
 
+            // Bước 3: Kiểm tra tài khoản có đang bị khóa tạm thời do nhập sai mật khẩu quá 5 lần không
             if (user.LockoutUntil.HasValue && user.LockoutUntil.Value > DateTime.Now)
             {
                 var remainingMinutes = (int)Math.Ceiling((user.LockoutUntil.Value - DateTime.Now).TotalMinutes);
@@ -57,8 +64,10 @@ namespace PRN_Project.Controllers
                 return View(model);
             }
 
+            // Bước 4: So sánh mật khẩu nhập vào với PasswordHash trong DB bằng BCrypt
             if (!PasswordHelper.VerifyPassword(model.Password, user.PasswordHash))
             {
+                // Tăng số lần đăng nhập sai; nếu >= 5 lần thì khóa tạm 15 phút
                 user.FailedLoginCount++;
                 
                 if (user.FailedLoginCount >= 5)
@@ -75,34 +84,39 @@ namespace PRN_Project.Controllers
                 return View(model);
             }
 
+            // Bước 5: Mật khẩu đúng -> Tạo danh sách Claims (thông tin định danh & phân quyền lưu trong Cookie)
             var claims = new List<Claim>
             {
-                new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),
-                new Claim(ClaimTypes.Name, user.FullName),
-                new Claim(ClaimTypes.Email, user.Email),
-                new Claim(ClaimTypes.Role, user.Role),
-                new Claim("UserCode", user.UserCode)
+                new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()), // ID người dùng
+                new Claim(ClaimTypes.Name, user.FullName),                    // Họ tên hiển thị
+                new Claim(ClaimTypes.Email, user.Email),                      // Email
+                new Claim(ClaimTypes.Role, user.Role),                        // Vai trò dùng cho [Authorize(Roles = "...")]
+                new Claim("UserCode", user.UserCode)                          // Mã nhân sự / giảng viên
             };
 
             var claimsIdentity = new ClaimsIdentity(
                 claims, CookieAuthenticationDefaults.AuthenticationScheme);
 
+            // Cấu hình thời hạn Cookie theo lựa chọn "Ghi nhớ đăng nhập" (RememberMe)
             var authProperties = new AuthenticationProperties
             {
                 IsPersistent = model.RememberMe,
                 ExpiresUtc = model.RememberMe ? DateTimeOffset.UtcNow.AddDays(7) : null
             };
 
+            // Ghi Cookie xác thực đã mã hóa xuống trình duyệt
             await HttpContext.SignInAsync(
                 CookieAuthenticationDefaults.AuthenticationScheme,
                 new ClaimsPrincipal(claimsIdentity),
                 authProperties);
 
+            // Bước 6: Reset bộ đếm sai, gỡ khóa tạm và cập nhật thời gian đăng nhập gần nhất
             user.FailedLoginCount = 0;
             user.LockoutUntil = null;
             user.LastLoginAt = DateTime.Now;
             await _context.SaveChangesAsync();
 
+            // Bước 7: Điều hướng về trang trước đó (nếu là URL nội bộ hợp lệ để chống Open Redirect) hoặc trang chủ
             if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
             {
                 return LocalRedirect(returnUrl);
@@ -111,6 +125,7 @@ namespace PRN_Project.Controllers
             return RedirectToAction("Index", "Home");
         }
 
+        // POST: /Auth/Logout — Xóa Cookie đăng nhập và đẩy về trang Login
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()

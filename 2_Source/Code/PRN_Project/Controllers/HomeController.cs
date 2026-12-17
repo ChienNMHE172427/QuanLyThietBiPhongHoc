@@ -69,8 +69,10 @@ namespace PRN_Project.Controllers
                     
                 model.AdminDashboard.RecentActivities.AddRange(recentIncidents);
             }
+            // Nhánh Dashboard dành riêng cho Kỹ thuật viên (Technician)
             else if (User.IsInRole("Technician"))
             {
+                // Lấy 4 chỉ số thống kê của riêng KTV đang đăng nhập (lọc theo userId)
                 model.TechnicianDashboard = new TechnicianDashboardViewModel
                 {
                     AssignedPendingIncidents = await _context.IncidentReports.CountAsync(i => i.AssignedTo == userId && (i.Status == "Pending" || i.Status == "InProgress")),
@@ -79,6 +81,7 @@ namespace PRN_Project.Controllers
                     PendingDisposals = await _context.TransferRequests.CountAsync(t => t.ProposedBy == userId && t.Status == "Pending")
                 };
                 
+                // Lấy 3 sự cố gần nhất đang giao cho KTV này (Pending / InProgress) để hiện ở bảng "Công việc cần xử lý ngay"
                 var assignedIncidents = await _context.IncidentReports
                     .Where(i => i.AssignedTo == userId && (i.Status == "Pending" || i.Status == "InProgress"))
                     .OrderByDescending(i => i.ReportedAt)

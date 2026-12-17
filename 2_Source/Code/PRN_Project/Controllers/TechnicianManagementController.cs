@@ -24,6 +24,7 @@ namespace PRN_Project.Controllers
             _hubContext = hubContext;
         }
 
+        // [QUẢN LÝ KỸ THUẬT VIÊN - DANH SÁCH] Hiển thị danh sách KTV kèm trạng thái (Đang rảnh / Chờ tiếp nhận / Đang sửa chữa)
         // GET: /TechnicianManagement
         [HttpGet]
         public async Task<IActionResult> Index(string? searchTerm, string? statusFilter)
@@ -158,6 +159,7 @@ namespace PRN_Project.Controllers
             return View(viewModel);
         }
 
+        // [QUẢN LÝ KỸ THUẬT VIÊN - CHI TIẾT] Xem hồ sơ, SĐT, sự cố đang phụ trách và lịch sử hoàn thành của 1 KTV
         // GET: /TechnicianManagement/Details/5
         [HttpGet]
         public async Task<IActionResult> Details(int id)
@@ -232,6 +234,7 @@ namespace PRN_Project.Controllers
             return View(model);
         }
 
+        // [QUẢN LÝ KỸ THUẬT VIÊN - THU HỒI PHÂN CÔNG] Admin thu hồi nhanh sự cố đang giao cho KTV
         // POST: /TechnicianManagement/RevokeAssignment
         [HttpPost]
         [ValidateAntiForgeryToken]

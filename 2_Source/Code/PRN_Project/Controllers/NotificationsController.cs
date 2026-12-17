@@ -79,6 +79,9 @@ namespace PRN_Project.Controllers
 
                     case "LecturerRoom":
                         return RedirectToAction("Index", "LecturerRooms", new { roomId = notification.RelatedEntityId.Value });
+
+                    case "UserProfile":
+                        return RedirectToAction("Index", "Profile");
                 }
             }
 

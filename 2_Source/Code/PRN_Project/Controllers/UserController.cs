@@ -27,6 +27,7 @@ namespace PRN_Project.Controllers
         private Task NotifyDataChangedAsync() =>
             _hubContext != null ? _hubContext.Clients.All.SendAsync("DataChanged") : Task.CompletedTask;
 
+        // [QUẢN LÝ TÀI KHOẢN - DANH SÁCH] Admin xem, tìm kiếm, lọc theo vai trò/trạng thái và phân trang người dùng
         public async Task<IActionResult> Index(string? searchTerm, string? roleFilter, string? statusFilter, string? sortBy = null, string? sortDir = null, int page = 1)
         {
             var query = _context.Users.AsQueryable();
@@ -91,6 +92,7 @@ namespace PRN_Project.Controllers
             return View(model);
         }
 
+        // [QUẢN LÝ TÀI KHOẢN - CHI TIẾT] Admin xem thông tin chi tiết, SĐT và phòng được phân công của 1 tài khoản
         [HttpGet]
         public async Task<IActionResult> Details(int id)
         {
@@ -109,6 +111,7 @@ namespace PRN_Project.Controllers
                 UserCode = user.UserCode,
                 FullName = user.FullName,
                 Email = user.Email,
+                PhoneNumber = user.PhoneNumber,
                 Role = user.Role,
                 IsActive = user.IsActive,
                 CreatedAt = user.CreatedAt,
@@ -119,6 +122,42 @@ namespace PRN_Project.Controllers
             return View(model);
         }
 
+        // [QUẢN LÝ TÀI KHOẢN - YÊU CẦU CẬP NHẬT SĐT] Admin gửi thông báo nhắc người dùng bổ sung số điện thoại
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> RequestPhoneUpdate(int id)
+        {
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.UserId == id);
+            if (user == null)
+            {
+                return NotFound();
+            }
+
+            if (!string.IsNullOrWhiteSpace(user.PhoneNumber))
+            {
+                TempData["WarningMessage"] = $"Tài khoản {user.FullName} đã có số điện thoại.";
+                return RedirectToAction(nameof(Details), new { id = user.UserId });
+            }
+
+            _context.Notifications.Add(new Notification
+            {
+                RecipientId = user.UserId,
+                Title = "Yêu cầu cập nhật số điện thoại",
+                Message = "Quản trị viên yêu cầu bạn cập nhật số điện thoại trong hồ sơ cá nhân.",
+                Type = "ProfileUpdateRequested",
+                IsRead = false,
+                SentAt = DateTime.Now,
+                RelatedEntityType = "UserProfile",
+                RelatedEntityId = user.UserId
+            });
+
+            await _context.SaveChangesAsync();
+
+            TempData["SuccessMessage"] = $"Đã gửi thông báo yêu cầu cập nhật số điện thoại tới {user.FullName}.";
+            return RedirectToAction(nameof(Details), new { id = user.UserId });
+        }
+
+        // [QUẢN LÝ TÀI KHOẢN - TẠO MỚI (GET)] Mở form tạo tài khoản mới (Admin / Technician / Lecturer)
         [HttpGet]
         public async Task<IActionResult> Create()
         {
@@ -129,6 +168,7 @@ namespace PRN_Project.Controllers
             return View(model);
         }
 
+        // [QUẢN LÝ TÀI KHOẢN - TẠO MỚI (POST)] Validate mã/email, mã hóa mật khẩu mặc định BCrypt, gán phòng & gửi mail
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(CreateUserViewModel model)
@@ -242,6 +282,7 @@ namespace PRN_Project.Controllers
             model.AvailableRooms = await GetAvailableRoomsAsync();
             return View(model);
         }
+        // [QUẢN LÝ TÀI KHOẢN - CHỈNH SỬA (GET)] Mở form sửa thông tin tài khoản & phòng phụ trách
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
@@ -267,6 +308,7 @@ namespace PRN_Project.Controllers
             return View(model);
         }
 
+        // [QUẢN LÝ TÀI KHOẢN - CHỈNH SỬA (POST)] Cập nhật vai trò, thông tin & danh sách phòng của Giảng viên
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, EditUserViewModel model)
@@ -430,6 +472,7 @@ namespace PRN_Project.Controllers
             return null;
         }
 
+        // [QUẢN LÝ TÀI KHOẢN - KHÓA / MỞ KHÓA] Đảo trạng thái IsActive (chặn Admin tự khóa hoặc khóa Admin khác)
         [HttpPost]
         public async Task<IActionResult> ToggleStatus(int id)
         {

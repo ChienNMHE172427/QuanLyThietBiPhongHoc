@@ -85,20 +85,24 @@
                     </li>
                 }
 
+                @* Menu sidebar chỉ hiển thị khi tài khoản đăng nhập có Role = Technician *@
                 @if (User.IsInRole("Technician"))
                 {
                     <li class="menu-header">Kỹ thuật (Technician)</li>
 
+                    @* Xem danh sách thiết bị & đề xuất thanh lý -> EquipmentsController.Index *@
                     <li>
                         <a asp-controller="Equipments" asp-action="Index" class="@(currentController == "Equipments" && ViewContext.RouteData.Values["action"]?.ToString() == "Index" ? "active" : "")">
                             <i class='bx bx-devices'></i> Quản lý Thiết bị
                         </a>
                     </li>
+                    @* Đề xuất & theo dõi luân chuyển thiết bị -> EquipmentsController.Transfers *@
                     <li>
                         <a asp-controller="Equipments" asp-action="Transfers" class="@(currentController == "Equipments" && ViewContext.RouteData.Values["action"]?.ToString() == "Transfers" ? "active" : "")">
                             <i class='bx bx-transfer'></i> Luân chuyển
                         </a>
                     </li>
+                    @* Tiếp nhận và xử lý sự cố được Admin giao -> TechnicianIncidentsController.Index *@
                     <li>
                         <a asp-controller="TechnicianIncidents" asp-action="Index" class="@(currentController == "TechnicianIncidents" ? "active" : "")">
                             <i class='bx bx-wrench'></i> Sự cố & Bảo trì

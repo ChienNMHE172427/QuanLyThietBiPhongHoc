@@ -1,4 +1,7 @@
 @model List<PRN_Project.Models.EquipmentListItemViewModel>
+@{
+    var pendingTransferIds = ViewBag.PendingTransferEquipmentIds as HashSet<int> ?? new HashSet<int>();
+}
 
 @if (!Model.Any())
 {
@@ -13,34 +16,55 @@ else
 {
     foreach (var item in Model)
     {
-        string statusText = item.Status switch
-        {
-            "InUse" => "Đang sử dụng",
-            "PendingRepair" => "Chờ sửa chữa",
-            _ => item.Status
-        };
+        bool hasPendingTransfer = pendingTransferIds.Contains(item.EquipmentId);
+        string statusText = hasPendingTransfer
+            ? "Chờ duyệt luân chuyển"
+            : item.Status switch
+            {
+                "InUse" => "Đang sử dụng",
+                "PendingRepair" => "Chờ sửa chữa",
+                "ProposedDisposal" => "Đề xuất thanh lý",
+                "Disposed" => "Đã thanh lý",
+                _ => item.Status
+            };
         <tr>
             <td class="fw-bold" data-sort-value="@item.AssetCode">@item.AssetCode</td>
             <td data-sort-value="@item.EquipmentName">@item.EquipmentName</td>
             <td data-sort-value="@item.CategoryName"><span class="badge bg-light text-dark border">@item.CategoryName</span></td>
             <td data-sort-value="@item.RoomDisplayName"><span class="fw-medium text-dark"><i class='bx bx-door-open text-primary me-1'></i>@item.RoomDisplayName</span></td>
             <td data-sort-value="@statusText">
-                @switch (item.Status)
+                @if (hasPendingTransfer)
                 {
-                    case "InUse":
-                        <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5"><i class='bx bx-check-circle me-1'></i>Đang sử dụng</span>
-                        break;
-                    case "PendingRepair":
-                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-2.5 py-1.5"><i class='bx bx-error-circle me-1'></i>Chờ sửa chữa</span>
-                        break;
-                    default:
-                        <span class="badge bg-light text-dark border px-2.5 py-1.5">@item.Status</span>
-                        break;
+                    <span class="badge bg-info-subtle text-info border border-info-subtle px-2.5 py-1.5"><i class='bx bx-time-five me-1'></i>Chờ duyệt luân chuyển</span>
+                }
+                else
+                {
+                    @switch (item.Status)
+                    {
+                        case "InUse":
+                            <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5"><i class='bx bx-check-circle me-1'></i>Đang sử dụng</span>
+                            break;
+                        case "PendingRepair":
+                            <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-2.5 py-1.5"><i class='bx bx-error-circle me-1'></i>Chờ sửa chữa</span>
+                            break;
+                        case "ProposedDisposal":
+                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2.5 py-1.5"><i class='bx bx-trash me-1'></i>Đề xuất thanh lý</span>
+                            break;
+                        default:
+                            <span class="badge bg-light text-dark border px-2.5 py-1.5">@statusText</span>
+                            break;
+                    }
                 }
             </td>
             <td class="text-end">
                 <div class="btn-group">
-                    @if (item.Status == "InUse")
+                    @if (hasPendingTransfer && !User.IsInRole("Admin"))
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-secondary me-1" disabled title="Thiết bị đang có đề xuất luân chuyển chờ Admin duyệt">
+                            <i class='bx bx-time-five me-1 align-middle'></i> Đang chờ duyệt
+                        </button>
+                    }
+                    else if (item.Status == "InUse")
                     {
                         <a asp-action="ProposeTransfer" asp-route-id="@item.EquipmentId" class="btn btn-sm btn-primary me-1" title="Đề xuất điều chuyển">
                             <i class='bx bx-transfer me-1 align-middle'></i> Đề xuất luân chuyển
@@ -50,7 +74,7 @@ else
                     {
                         <button type="button"
                                 class="btn btn-sm btn-outline-secondary me-1 btn-cannot-transfer"
-                                title="Thiết bị đang chờ sửa chữa"
+                                title="Không thể luân chuyển ở trạng thái hiện tại"
                                 data-bs-toggle="modal"
                                 data-bs-target="#cannotTransferModal"
                                 data-equipment-label="@item.AssetCode - @item.EquipmentName"

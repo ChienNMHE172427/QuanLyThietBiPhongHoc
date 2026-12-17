@@ -29,6 +29,7 @@ namespace PRN_Project.Controllers
         private Task NotifyDataChangedAsync() =>
             _hubContext != null ? _hubContext.Clients.All.SendAsync("DataChanged") : Task.CompletedTask;
 
+        // [QUẢN LÝ THIẾT BỊ - DANH SÁCH] Hiển thị kho thiết bị theo danh mục, hỗ trợ lọc/tìm kiếm AJAX
         // GET: Equipments
         [HttpGet]
         public async Task<IActionResult> Index(string? search, int? roomId, string? status, int? expandCategoryId)
@@ -153,6 +154,13 @@ namespace PRN_Project.Controllers
                     new() { Value = "All", Text = "Tất cả trạng thái" }
                 }
             };
+
+            var pendingTransferIds = await _context.TransferRequests
+                .Where(t => t.Status == "Pending")
+                .Select(t => t.EquipmentId)
+                .Distinct()
+                .ToListAsync();
+            ViewBag.PendingTransferEquipmentIds = new HashSet<int>(pendingTransferIds);
 
             if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
             {
@@ -763,6 +771,7 @@ namespace PRN_Project.Controllers
         }
 
         // GET: Equipments/Transfers
+        // [LUÂN CHUYỂN - DANH SÁCH THIẾT BỊ] Màn hình Technician chọn thiết bị để đề xuất luân chuyển (chặn trùng đề xuất Pending)
         [HttpGet]
         [Authorize(Roles = "Technician")]
         public async Task<IActionResult> Transfers(string? search, int? categoryId, int? roomId)
@@ -805,6 +814,13 @@ namespace PRN_Project.Controllers
                 })
                 .ToListAsync();
 
+            var pendingTransferIds = await _context.TransferRequests
+                .Where(t => t.Status == "Pending")
+                .Select(t => t.EquipmentId)
+                .Distinct()
+                .ToListAsync();
+            ViewBag.PendingTransferEquipmentIds = new HashSet<int>(pendingTransferIds);
+
             if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
             {
                 return PartialView("_TransferTableBody", equipments);
@@ -823,6 +839,7 @@ namespace PRN_Project.Controllers
             return View(model);
         }
 
+        // [LUÂN CHUYỂN - ĐỀ XUẤT (GET)] Mở form đề xuất luân chuyển thiết bị sang phòng khác / kho
         // GET: Equipments/ProposeTransfer/5
         [HttpGet]
         [Authorize(Roles = "Technician,Admin")]
@@ -841,7 +858,13 @@ namespace PRN_Project.Controllers
             if (equipment.Status != "InUse")
             {
                 TempData["ErrorMessage"] = $"Thiết bị {equipment.AssetCode} đang ở trạng thái chờ sửa chữa hoặc bảo trì nên không thể luân chuyển. Vui lòng hoàn tất sửa chữa trước.";
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(nameof(Transfers));
+            }
+
+            if (!User.IsInRole("Admin") && await _context.TransferRequests.AnyAsync(t => t.EquipmentId == id && t.Status == "Pending"))
+            {
+                TempData["WarningMessage"] = $"Thiết bị {equipment.AssetCode} đang có đề xuất luân chuyển chờ Admin duyệt. Không thể gửi trùng đề xuất.";
+                return RedirectToAction(nameof(Transfers));
             }
 
             var roomsList = await GetTransferTargetRooms(equipment.CurrentRoomId);
@@ -861,6 +884,7 @@ namespace PRN_Project.Controllers
             return View(model);
         }
 
+        // [LUÂN CHUYỂN - ĐỀ XUẤT (POST)] Lưu đề xuất luân chuyển vào DB (Admin chuyển thẳng; Technician tạo đơn Pending chờ duyệt)
         // POST: Equipments/ProposeTransfer/5
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -889,7 +913,13 @@ namespace PRN_Project.Controllers
             if (equipment.Status != "InUse")
             {
                 TempData["ErrorMessage"] = $"Thiết bị {equipment.AssetCode} đang ở trạng thái chờ sửa chữa hoặc bảo trì nên không thể luân chuyển. Vui lòng hoàn tất sửa chữa trước.";
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(nameof(Transfers));
+            }
+
+            if (!User.IsInRole("Admin") && await _context.TransferRequests.AnyAsync(t => t.EquipmentId == model.EquipmentId && t.Status == "Pending"))
+            {
+                TempData["WarningMessage"] = $"Thiết bị {equipment.AssetCode} đang có đề xuất luân chuyển chờ Admin duyệt. Không thể gửi trùng đề xuất.";
+                return RedirectToAction(nameof(Transfers));
             }
 
             if (equipment.CurrentRoomId == model.ToRoomId)
